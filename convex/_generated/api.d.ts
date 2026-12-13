@@ -8,7 +8,18 @@
  * @module
  */
 
-import type * as customers from "../customers.js";
+import type * as articles from "../articles.js";
+import type * as auth from "../auth.js";
+import type * as health from "../health.js";
+import type * as lib_audit from "../lib/audit.js";
+import type * as lib_counters from "../lib/counters.js";
+import type * as lib_pins from "../lib/pins.js";
+import type * as lib_scope from "../lib/scope.js";
+import type * as lib_session from "../lib/session.js";
+import type * as lib_text from "../lib/text.js";
+import type * as outlets from "../outlets.js";
+import type * as suppliers from "../suppliers.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -17,7 +28,18 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  customers: typeof customers;
+  articles: typeof articles;
+  auth: typeof auth;
+  health: typeof health;
+  "lib/audit": typeof lib_audit;
+  "lib/counters": typeof lib_counters;
+  "lib/pins": typeof lib_pins;
+  "lib/scope": typeof lib_scope;
+  "lib/session": typeof lib_session;
+  "lib/text": typeof lib_text;
+  outlets: typeof outlets;
+  suppliers: typeof suppliers;
+  users: typeof users;
 }>;
 
 /**

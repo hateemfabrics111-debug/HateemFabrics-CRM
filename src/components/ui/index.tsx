@@ -1,0 +1,141 @@
+"use client";
+
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import s from "./ui.module.css";
+
+const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(" ");
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "secondary" | "danger" | "ghost";
+  size?: "md" | "sm";
+};
+export function Button({ variant = "primary", size = "md", className, type = "button", ...rest }: ButtonProps) {
+  return <button type={type} className={cx(s.btn, s[variant], size === "sm" && s.sm, className)} {...rest} />;
+}
+
+export function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return <section className={cx(s.card, className)}>{children}</section>;
+}
+
+export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+  return (
+    <header className={s.pageHeader}>
+      <div>
+        <h1>{title}</h1>
+        {description && <p>{description}</p>}
+      </div>
+      {actions && <div className={s.actions}>{actions}</div>}
+    </header>
+  );
+}
+
+export type Column<T> = {
+  key: string;
+  header: string;
+  render: (row: T) => ReactNode;
+  align?: "left" | "right";
+};
+export function DataTable<T>({ columns, rows, rowKey, empty = "No records yet." }: {
+  columns: Column<T>[];
+  rows: T[] | undefined; // undefined = loading (Convex useQuery)
+  rowKey: (row: T) => string;
+  empty?: string;
+}) {
+  return (
+    <div className={s.tableWrap}>
+      <table className={s.table}>
+        <thead>
+          <tr>{columns.map((c) => <th key={c.key} className={cx(c.align === "right" && s.right)}>{c.header}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows?.map((r) => (
+            <tr key={rowKey(r)}>
+              {columns.map((c) => <td key={c.key} className={cx(c.align === "right" && s.right, c.align === "right" && "num")}>{c.render(r)}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows === undefined && <div className={s.tableNote}>Loading…</div>}
+      {rows?.length === 0 && <div className={s.tableNote}>{empty}</div>}
+    </div>
+  );
+}
+
+export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
+  return (
+    <label className={s.field}>
+      <span className={s.label}>{label}</span>
+      {children}
+      {error ? <span className={s.error}>{error}</span> : hint && <span className={s.hint}>{hint}</span>}
+    </label>
+  );
+}
+
+/** Class for <input>, <select>, <textarea>. */
+export const inputClass = (invalid?: boolean) => cx(s.input, invalid && s.invalid);
+
+type Tone = "neutral" | "brand" | "gold" | "info" | "success" | "warn" | "bad";
+export function Badge({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
+  return <span className={cx(s.badge, s[tone])}>{children}</span>;
+}
+
+export function Dialog({ open, onClose, title, children, footer }: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog ref={ref} className={s.dialog} onClose={onClose}>
+      <div className={s.dialogHead}><h2>{title}</h2></div>
+      <div className={s.dialogBody}>{children}</div>
+      {footer && <div className={s.dialogFoot}>{footer}</div>}
+    </dialog>
+  );
+}
+
+export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className={s.empty}>
+      <div className={s.swatch} aria-hidden />
+      <h2>{title}</h2>
+      {children && <p>{children}</p>}
+    </div>
+  );
+}
+
+export function Toolbar({ children }: { children: ReactNode }) {
+  return <div className={s.toolbar}>{children}</div>;
+}
+
+export function FormGrid({ children }: { children: ReactNode }) {
+  return <div className={s.formGrid}>{children}</div>;
+}
+
+/** Spans both FormGrid columns. */
+export function Full({ children }: { children: ReactNode }) {
+  return <div className={s.full}>{children}</div>;
+}
+
+export function Alert({ tone = "warn", children }: { tone?: "warn" | "bad" | "info"; children: ReactNode }) {
+  return <div className={cx(s.alert, s[tone])} role={tone === "bad" ? "alert" : undefined}>{children}</div>;
+}
+
+export function Checkbox({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <label className={s.check}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {children}
+    </label>
+  );
+}
+
+export const mutedClass = s.muted;
