@@ -25,7 +25,7 @@ App pages live in `src/app/(app)/<route>/page.tsx` (shell = Sidebar + Header). N
 
 ## Tests
 Convex tests use `setup()` from `tests/convexSetup.ts` (seeds outlets A/B, tokens for admin/a/b). Keep test helpers outside `convex/` (Convex would deploy them).
-Theme tokens in `src/app/globals.css` (`--hf-*`). Use the tokens, not hard-coded colors. Headings use `var(--font-display)`. Always show the current outlet in the header.
+Theme tokens in `src/app/globals.css` (`--hf-*`). Use the tokens, not hard-coded colors. Modern neutral look: white sidebar, sans-serif (Geist) everywhere, teal only as accent; no textures/serif. Always show the current outlet in the header.
 
 ## Token economy
 Keep answers short. Don't re-read large files or the SRS. Edit narrowly. Skip summaries of unchanged code.

@@ -35,12 +35,13 @@ export function Header() {
             ))}
           </select>
         ) : (
-          <Badge tone="gold">{outlet?.name}</Badge>
+          <Badge tone="brand">{outlet?.name}</Badge>
         )}
         {isAll && <Badge tone="info">Read-only</Badge>}
       </div>
       {user && (
-        <div className={s.outlet}>
+        <div className={s.user}>
+          <span className={s.avatar} aria-hidden>{user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>
           <span>{user.name}</span>
           <Badge tone={isAdmin ? "brand" : "neutral"}>{isAdmin ? "Admin" : "Operator"}</Badge>
           <Button variant="ghost" size="sm" onClick={() => void logout()}>Sign out</Button>

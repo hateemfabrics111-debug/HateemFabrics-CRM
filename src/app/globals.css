@@ -1,61 +1,68 @@
-/* Hateem Fabrics theme: loom teal, linen, thread gold */
+/* Hateem Fabrics: modern neutral UI with a deep-teal brand accent */
 :root {
-  --hf-primary: #1b4f4c;        /* loom teal (brand) */
-  --hf-primary-hover: #143c3a;
-  --hf-primary-soft: #e3eeec;
-  --hf-accent: #b8863b;         /* thread gold */
-  --hf-accent-soft: #f6ecdb;
-  --hf-madder: #a4473a;         /* madder red: errors/destructive */
-  --hf-indigo: #34508a;         /* indigo dye: info/transit */
-  --hf-success: #3f7a4f;
-  --hf-warning: #c98a1b;
+  --hf-primary: #0f6b63;          /* deep teal */
+  --hf-primary-hover: #0b5751;
+  --hf-primary-soft: #e8f3f1;
+  --hf-accent: #c2702a;           /* warm thread accent, use sparingly */
+  --hf-accent-soft: #fbf1e7;
+  --hf-madder: #d03d3d;           /* errors / destructive */
+  --hf-indigo: #3b5bdb;           /* info / in transit */
+  --hf-success: #2f8a4e;
+  --hf-warning: #b7791f;
 
-  --hf-bg: #f8f5ef;             /* linen */
+  --hf-bg: #f7f7f5;
   --hf-surface: #ffffff;
-  --hf-surface-alt: #f1ede4;    /* raw cotton */
-  --hf-border: #ded7c9;
-  --hf-text: #1f2a2a;
-  --hf-text-muted: #66706d;
+  --hf-surface-alt: #f4f4f2;
+  --hf-border: #e6e5e1;
+  --hf-border-strong: #d6d4ce;
+  --hf-text: #17181a;
+  --hf-text-muted: #6b6d72;
   --hf-on-primary: #ffffff;
 
-  --hf-radius: 10px;
-  --hf-radius-sm: 6px;
-  --hf-shadow: 0 1px 2px rgb(31 42 42 / 0.06), 0 4px 12px rgb(31 42 42 / 0.05);
-  --hf-weave: repeating-linear-gradient(45deg, rgb(27 79 76 / 0.025) 0 2px, transparent 2px 6px),
-    repeating-linear-gradient(-45deg, rgb(184 134 59 / 0.025) 0 2px, transparent 2px 6px);
+  --hf-radius: 12px;
+  --hf-radius-sm: 8px;
+  --hf-shadow-xs: 0 1px 2px rgb(16 24 40 / 0.05);
+  --hf-shadow: 0 1px 3px rgb(16 24 40 / 0.06), 0 1px 2px rgb(16 24 40 / 0.04);
+  --hf-shadow-lg: 0 12px 32px -8px rgb(16 24 40 / 0.18);
+  --hf-ring: 0 0 0 3px rgb(15 107 99 / 0.18);
 
-  --font-body: var(--font-geist-sans), system-ui, sans-serif;
+  --font-body: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   --font-num: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --hf-primary: #5fa39d;
-    --hf-primary-hover: #74b5af;
-    --hf-primary-soft: #1d3331;
-    --hf-accent: #d6a65c;
-    --hf-accent-soft: #3a2f1f;
-    --hf-madder: #d97a6c;
-    --hf-indigo: #8aa3d8;
-    --hf-bg: #141a19;
-    --hf-surface: #1b2322;
-    --hf-surface-alt: #222c2a;
-    --hf-border: #2f3a38;
-    --hf-text: #ebe6dc;
-    --hf-text-muted: #9aa5a1;
-    --hf-on-primary: #0f1716;
+    --hf-primary: #3fb8a9;
+    --hf-primary-hover: #5cc8ba;
+    --hf-primary-soft: #14302d;
+    --hf-accent: #e0954f;
+    --hf-accent-soft: #3a2a1a;
+    --hf-madder: #f06b6b;
+    --hf-indigo: #7c95f0;
+    --hf-success: #4fbf78;
+    --hf-warning: #e0a948;
+    --hf-bg: #0f1011;
+    --hf-surface: #17181a;
+    --hf-surface-alt: #1e1f22;
+    --hf-border: #2a2b2f;
+    --hf-border-strong: #3a3b40;
+    --hf-text: #ececed;
+    --hf-text-muted: #9a9ca3;
+    --hf-on-primary: #06201d;
+    --hf-ring: 0 0 0 3px rgb(63 184 169 / 0.25);
   }
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { max-width: 100vw; overflow-x: hidden; }
 body {
-  background: var(--hf-bg) var(--hf-weave);
+  background: var(--hf-bg);
   color: var(--hf-text);
-  font-family: var(--font-body);
+  font: 14px/1.5 var(--font-body);
   -webkit-font-smoothing: antialiased;
 }
-h1, h2, h3 { font-family: var(--font-display), Georgia, serif; color: var(--hf-primary); font-weight: 600; }
+h1, h2, h3 { color: var(--hf-text); font-weight: 600; letter-spacing: -0.02em; }
 a { color: inherit; text-decoration: none; }
-.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
-:focus-visible { outline: 2px solid var(--hf-accent); outline-offset: 2px; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 13px; }
+:focus-visible { outline: none; box-shadow: var(--hf-ring); }
+::selection { background: var(--hf-primary-soft); }

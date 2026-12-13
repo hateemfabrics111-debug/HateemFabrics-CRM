@@ -22,8 +22,10 @@ export function SettingsView() {
   return (
     <>
       <PageHeader title="Settings" description="Outlets and people with access." />
-      <h2 style={{ fontSize: 20, margin: "8px 0 10px" }}>Outlets</h2>
-      <div style={{ marginBottom: 10 }}><Button onClick={() => setEditing("new")}>Add outlet</Button></div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "0 0 12px" }}>
+        <h2 style={{ fontSize: 16 }}>Outlets</h2>
+        <Button variant="secondary" size="sm" onClick={() => setEditing("new")}>Add outlet</Button>
+      </div>
       <DataTable
         rows={outlets}
         rowKey={(r) => r._id}
@@ -35,7 +37,7 @@ export function SettingsView() {
         ]}
       />
 
-      <h2 style={{ fontSize: 20, margin: "28px 0 6px" }}>People</h2>
+      <h2 style={{ fontSize: 16, margin: "32px 0 4px" }}>People</h2>
       <p className={mutedClass} style={{ marginBottom: 10 }}>
         PINs are managed in the Convex environment variable <code>AUTH_PINS</code>. An operator&apos;s outlet code must match an outlet above.
       </p>

@@ -62,8 +62,8 @@ export function PinLogin() {
           void submit(pin);
         }}
       >
-        <div className={s.mark} aria-hidden />
-        <h1>Hateem Fabrics</h1>
+        <div className={s.mark} aria-hidden>HF</div>
+        <h1>Sign in to Hateem Fabrics</h1>
         <p className={s.sub}>Enter your 6-digit PIN</p>
         <input
           className={s.pin}
@@ -81,6 +81,7 @@ export function PinLogin() {
         <Button type="submit" className={s.submit} disabled={busy || pin.length !== 6}>
           {busy ? "Signing in…" : "Sign in"}
         </Button>
+        <p className={s.foot}>Forgot your PIN? Ask the administrator.</p>
       </form>
     </main>
   );
