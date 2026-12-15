@@ -112,7 +112,7 @@ export default defineSchema({
   importBatches: defineTable({
     outletId: v.id("outlets"),
     code: v.string(), // IMP-0001
-    kind: v.union(v.literal("purchases"), v.literal("sales")),
+    kind: v.union(v.literal("purchases"), v.literal("opening"), v.literal("sales")),
     fileName: v.string(),
     fileHash: v.string(), // SHA-256 hex of the uploaded file
     rowCount: v.number(),

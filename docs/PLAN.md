@@ -49,13 +49,13 @@ Indexes: `by_outlet_date`, `by_outlet_article`, `by_code`, `by_idempotency`, `by
 | **2b. Stitching** ✅ | Tailors (shared, dup check, workload), stitching orders (fabric from our sale *or* customer's own), assignment/reassignment, status workflow, custody events, customer + tailor payments, overdue flags, customer slip + tailor work slip | §6 acceptance |
 | **3. Multi-outlet** ✅ | Transfers draft→dispatch→receive/partial→discrepancy resolution, child lots, transit location, consolidated queries | Scenario 3 |
 | **4. Bulk & reports** ✅ | Templates download, upload→validate→preview→commit, import history; dashboard (incl. stitching KPIs); sales/purchase/stock PDFs + stitching PDFs (order list, delivery schedule, tailor settlement) | Scenarios 4 & 5 |
-| **5. Release** | Permission + concurrency test suite, backup/restore drill, opening-stock import, UAT, prod deploy (Vercel + Convex prod), training | Client sign-off |
+| **5. Release** ✅ (code) | Permission + concurrency test suite, backup/restore drill, opening-stock import, UAT, prod deploy (Vercel + Convex prod), training | Client sign-off |
 
 ## 4a. Phase 2 notes
 - Cost of goods = remaining cost × sold mm ÷ remaining mm (half-up, BigInt); the last sale from a roll/piece takes the exact remainder, so no paisa drift.
 - Reversals (admin, outlet selected, reason required): sale → meters + cost back on the roll/piece; purchase → only if no roll was sold/cut/moved. Cut conversions can't be reversed yet.
 - Backdating: **confirmed allowed** (any past date); future dates rejected.
-- Not yet: supplier/article detail-history pages, opening-stock import, aggregated-by-article stock view (filter by search instead), paging beyond 300–500 rows.
+- Not yet: supplier/article detail-history pages, aggregated-by-article stock view (filter by search instead), paging beyond 300–500 rows.
 
 ## 5. Routes
 
@@ -123,3 +123,10 @@ Indexes: `by_outlet_status`, `by_outlet_promisedDate`, `by_tailor_status`, `by_s
 - **Dashboard** (`reports.dashboard`): today/MTD sales, margin, MTD purchases, stock + value, transit, 14-day sales bars, stitching counts and money.
 - PDFs render in the browser instead of a Next route handler: the session token lives in localStorage, and the data is already scoped by the same queries.
 - Confirm with client: import volumes above 1,500 rows; FIFO for imported sales.
+
+## §9 Phase 5 built notes (release)
+- Opening stock = admin-only import kind `opening` (purchase columns, posted with `kind: "opening"`, excluded from purchase reports and dashboard purchases).
+- `convex/release.test.ts`: static guard (every public function calls requireScope/requireUser/requireAdmin/writeScope; allowlist auth.login, auth.logout, health.ping), bad/revoked tokens, outlet pinning by args and by record id, All Outlets read-only, admin-only refusals, concurrent oversell, double submit, ledger invariant (movements = on hand per outlet; company = on hand + transit − write-offs).
+- Backup/restore drill done on dev (see `docs/RELEASE.md`). Security headers in `next.config.ts` (no CSP yet: would need tuning for Convex websockets and blob PDFs).
+- Runbook + UAT checklist: `docs/RELEASE.md`. Staff training: `docs/USER_GUIDE.md`.
+- Remaining (people, not code): push + prod deploy, prod `AUTH_PINS`, real outlet names, opening stock count, backups enabled, UAT sign-off, training session.

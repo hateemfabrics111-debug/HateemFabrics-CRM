@@ -68,7 +68,8 @@ export const purchases = query({
   handler: async (ctx, args) => {
     const scope = await requireScope(ctx, args.token, args.outletId, "read");
     checkRange(args.from, args.to);
-    const rows = await datedRows(ctx, scope, "purchases", args.from, args.to);
+    // Opening stock is not a purchase (PLAN review #9); it shows in stock, not here.
+    const rows = (await datedRows(ctx, scope, "purchases", args.from, args.to)).filter((p) => p.kind === "purchase");
     const get = makeLookup(ctx);
     const out = [];
     const bySupplier = new Map<string, { code: string; name: string; count: number; mm: number; paisa: number }>();

@@ -15,7 +15,7 @@ type Preview = FunctionReturnType<typeof api.imports.preview>;
 type Loaded = { fileName: string; fileHash: string; rows: ImportRow[]; preview: Preview };
 
 export function ImportsView() {
-  const { args, canWrite } = useScope();
+  const { args, canWrite, isAdmin } = useScope();
   const convex = useConvex();
   const history = useQuery(api.imports.list, args);
   const codes = useQuery(api.imports.codes, args);
@@ -57,7 +57,7 @@ export function ImportsView() {
     setBusy("Importing…"); setError("");
     try {
       const res = await commit({ ...args, kind, idempotencyKey: key, fileName: loaded.fileName, fileHash: loaded.fileHash, rows: loaded.rows, allowDuplicate });
-      setDone(`${res.code}: ${res.recordCount} ${kind === "purchases" ? "purchase(s)" : "sale(s)"} created from ${loaded.fileName}.`);
+      setDone(`${res.code}: ${res.recordCount} ${kind === "sales" ? "sale(s)" : "purchase(s)"} created from ${loaded.fileName}.`);
       renewKey();
       reset();
     } catch (e) {
@@ -80,6 +80,7 @@ export function ImportsView() {
               <select className={inputClass()} style={{ width: 190 }} value={kind} onChange={(e) => { setKind(e.target.value as ImportKind); reset(); }} aria-label="Import type">
                 <option value="purchases">Purchases (stock in)</option>
                 <option value="sales">Sales</option>
+                {isAdmin && <option value="opening">Opening stock (go-live)</option>}
               </select>
               <Button variant="secondary" onClick={template} disabled={!codes}>Download template</Button>
               <input ref={fileRef} type="file" accept=".xlsx,.csv" hidden onChange={(e) => pick(e.target.files?.[0])} />
@@ -87,7 +88,9 @@ export function ImportsView() {
               {busy && <span className={mutedClass}>{busy}</span>}
             </Toolbar>
             <p className={mutedClass}>
-              {kind === "purchases"
+              {kind === "opening"
+                ? "Stock on the shelf at go-live, one row per roll with supplier and cost. Saved as opening stock: it appears in stock but not in purchase reports. Import once per outlet."
+                : kind === "purchases"
                 ? "Rows with the same date, supplier and invoice become one purchase. Supplier and article codes must already exist."
                 : "Rows with the same date and reference become one sale. Meters come from regular rolls, oldest first."}
               {" "}Max 1,500 rows, 5 MB, no formulas or macros.
@@ -104,13 +107,13 @@ export function ImportsView() {
         <Section title={`Preview: ${loaded.fileName}`} actions={
           <div style={{ display: "flex", gap: 8 }}>
             <Button variant="secondary" onClick={reset}>Discard</Button>
-            <Button onClick={run} disabled={blocked || !!busy}>{busy || `Import ${p.recordCount} ${kind === "purchases" ? "purchase(s)" : "sale(s)"}`}</Button>
+            <Button onClick={run} disabled={blocked || !!busy}>{busy || `Import ${p.recordCount} ${kind === "sales" ? "sale(s)" : kind === "opening" ? "opening batch(es)" : "purchase(s)"}`}</Button>
           </div>
         }>
           <Stats items={[
             { label: "Rows", value: p.rowCount },
             { label: "Problems", value: p.issueCount ? <span style={{ color: "var(--hf-madder)" }}>{p.issueCount}</span> : "0" },
-            { label: kind === "purchases" ? "Purchases" : "Sales", value: p.recordCount },
+            { label: kind === "sales" ? "Sales" : "Records", value: p.recordCount },
             { label: "Meters", value: `${formatMeters(p.totalMm)} m`, hint: formatPkr(p.totalPaisa) },
           ]} />
           {p.duplicateOf && (
@@ -133,7 +136,7 @@ export function ImportsView() {
             </>
           ) : (
             <DataTable rows={p.records} rowKey={(r) => r.label} columns={[
-              { key: "l", header: kind === "purchases" ? "Purchase (date · supplier · invoice)" : "Sale (date · reference)", render: (r) => r.label },
+              { key: "l", header: kind === "sales" ? "Sale (date · reference)" : "Purchase (date · supplier · invoice)", render: (r) => r.label },
               { key: "n", header: "Lines", align: "right", render: (r) => r.lines },
               { key: "m", header: "Meters", align: "right", render: (r) => formatMeters(r.mm) },
               { key: "a", header: "Amount", align: "right", render: (r) => formatPkr(r.paisa) },
@@ -146,7 +149,7 @@ export function ImportsView() {
         <DataTable rows={history} rowKey={(b) => b._id} empty="No imports yet." columns={[
           { key: "c", header: "Import", render: (b) => <span className="num">{b.code}</span> },
           { key: "d", header: "When", render: (b) => new Date(b._creationTime).toLocaleString("en-GB", { timeZone: "Asia/Karachi", dateStyle: "medium", timeStyle: "short" }) },
-          { key: "k", header: "Type", render: (b) => <Badge tone={b.kind === "sales" ? "info" : "neutral"}>{b.kind === "sales" ? "Sales" : "Purchases"}</Badge> },
+          { key: "k", header: "Type", render: (b) => <Badge tone={b.kind === "sales" ? "info" : b.kind === "opening" ? "gold" : "neutral"}>{{ sales: "Sales", purchases: "Purchases", opening: "Opening stock" }[b.kind]}</Badge> },
           { key: "f", header: "File", render: (b) => b.fileName },
           { key: "o", header: "Outlet", render: (b) => b.outlet },
           { key: "r", header: "Rows", align: "right", render: (b) => b.rowCount },

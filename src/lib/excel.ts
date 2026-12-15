@@ -1,7 +1,7 @@
 // Loaded on demand (SheetJS is large): `const x = await import("@/lib/excel")`.
 import * as XLSX from "xlsx";
 
-export type ImportKind = "purchases" | "sales";
+export type ImportKind = "purchases" | "opening" | "sales";
 export type ImportRow = { row: number; date: string; ref: string; supplier: string; article: string; meters: string; amount: string; rollRef: string; notes: string };
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -19,6 +19,7 @@ export const COLUMNS: Record<ImportKind, Col[]> = {
     { header: "Supplier Roll Ref", field: "rollRef", example: "R-77", aliases: ["rollref", "roll"] },
     { header: "Notes", field: "notes", example: "" },
   ],
+  opening: [] as Col[], // = purchases, filled below
   sales: [
     { header: "Date", field: "date", required: true, example: "2026-12-14" },
     { header: "Reference", field: "ref", example: "BILL-1001", aliases: ["ref", "billno", "invoice"] },
@@ -29,6 +30,8 @@ export const COLUMNS: Record<ImportKind, Col[]> = {
     { header: "Notes", field: "notes", example: "" },
   ],
 };
+
+COLUMNS.opening = COLUMNS.purchases.map((c) => (c.field === "date" ? { ...c, header: "Opening Date" , aliases: ["date"] } : c));
 
 const norm = (s: unknown) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -61,7 +64,7 @@ export async function readImportFile(file: File, kind: ImportKind) {
   const buf = await file.arrayBuffer();
   const wb = XLSX.read(buf, { cellFormula: true, bookVBA: true, dense: true });
   if ((wb as { vbaraw?: unknown }).vbaraw) throw new Error("The file contains macros. Save it as a plain .xlsx and try again.");
-  const ws = wb.Sheets[wb.SheetNames.find((n) => norm(n) === kind) ?? wb.SheetNames[0]];
+  const ws = wb.Sheets[wb.SheetNames.find((n) => norm(n) === kind || norm(n) === "purchases") ?? wb.SheetNames[0]];
   if (!ws) throw new Error("The file has no sheets.");
   for (const r of (ws["!data"] ?? []) as (XLSX.CellObject[] | undefined)[]) {
     if (r?.some((c) => c?.f)) throw new Error("The sheet contains formulas. Copy the sheet and paste values only, then try again.");
@@ -93,7 +96,7 @@ export function downloadTemplate(kind: ImportKind, codes: { suppliers: { code: s
   const wb = XLSX.utils.book_new();
   const main = XLSX.utils.aoa_to_sheet([cols.map((c) => c.header), cols.map((c) => c.example)]);
   main["!cols"] = cols.map((c) => ({ wch: Math.max(14, c.header.length + 2) }));
-  XLSX.utils.book_append_sheet(wb, main, kind === "purchases" ? "Purchases" : "Sales");
+  XLSX.utils.book_append_sheet(wb, main, { purchases: "Purchases", opening: "Opening", sales: "Sales" }[kind]);
   const n = Math.max(codes.suppliers.length, codes.articles.length);
   const codeRows: string[][] = [["Supplier Code", "Supplier", "", "Article Code", "Article"]];
   for (let i = 0; i < n; i++) {
@@ -104,7 +107,9 @@ export function downloadTemplate(kind: ImportKind, codes: { suppliers: { code: s
   const cs = XLSX.utils.aoa_to_sheet(codeRows);
   cs["!cols"] = [{ wch: 14 }, { wch: 28 }, { wch: 3 }, { wch: 14 }, { wch: 28 }];
   XLSX.utils.book_append_sheet(wb, cs, "Codes");
-  const help = kind === "purchases"
+  const help = kind === "opening"
+    ? ["Stock already on the shelf on go-live day: one row per roll, with its supplier and its cost (what you paid).", "Use the day before go-live as the Opening Date. Admin only; import once per outlet.", "Supplier and article must already exist (see the Codes sheet)."]
+    : kind === "purchases"
     ? ["One row per roll. Rows with the same Date + Supplier Code + Supplier Invoice become one purchase.", "Supplier and article must already exist (see the Codes sheet)."]
     : ["One row per item sold. Rows with the same Date + Reference become one sale; rows without a reference are separate sales.", "Meters are taken from regular rolls, oldest first. Cut pieces are sold from the Sales screen.", "Fill Supplier Code only to sell from that supplier's rolls."];
   const info = XLSX.utils.aoa_to_sheet([

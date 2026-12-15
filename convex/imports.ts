@@ -14,7 +14,8 @@ export const MAX_ROWS = 1500;
 const MAX_LINES = 100;
 const MAX_ISSUES = 200;
 
-const kind = v.union(v.literal("purchases"), v.literal("sales"));
+/** opening = opening stock (admin only): same columns as purchases, posted as kind "opening". */
+const kind = v.union(v.literal("purchases"), v.literal("opening"), v.literal("sales"));
 /** Cells arrive as trimmed strings; the client only normalizes dates to YYYY-MM-DD. */
 const row = v.object({
   row: v.number(),
@@ -84,7 +85,9 @@ async function plan(ctx: QueryCtx, scope: Scope, k: Kind, rows: Row[]) {
   let totalMm = 0;
   let totalPaisa = 0;
 
-  if (k === "purchases") {
+  if (k === "opening" && scope.user.role !== "admin") throw new ConvexError("Only an admin can import opening stock.");
+
+  if (k !== "sales") {
     const groups = new Map<string, PurchaseGroup>();
     for (const r of rows) {
       const n = issues.length;
@@ -111,7 +114,7 @@ async function plan(ctx: QueryCtx, scope: Scope, k: Kind, rows: Row[]) {
       totalMm += mm;
       totalPaisa += paisa;
     }
-    return { issues, purchases: [...groups.values()], sales: [] as SaleGroup[], totalMm, totalPaisa };
+    return { issues, purchases: [...groups.values()], sales: [] as SaleGroup[], totalMm, totalPaisa, opening: k === "opening" };
   }
 
   // Sales: simulate FIFO across the whole file so later rows see earlier rows' draws.
@@ -181,7 +184,7 @@ async function plan(ctx: QueryCtx, scope: Scope, k: Kind, rows: Row[]) {
     totalMm += mm;
     totalPaisa += paisa;
   }
-  return { issues, purchases: [] as PurchaseGroup[], sales: [...groups.values()], totalMm, totalPaisa };
+  return { issues, purchases: [] as PurchaseGroup[], sales: [...groups.values()], totalMm, totalPaisa, opening: false };
 }
 
 async function duplicateOf(ctx: QueryCtx, fileHash: string) {
@@ -249,7 +252,7 @@ async function postAll(ctx: MutationCtx, scope: Scope, key: string, importBatchI
   for (const [i, g] of p.purchases.entries()) {
     const r = await postPurchase(ctx, scope, {
       idempotencyKey: `${key}:${i}`, businessDate: g.date, supplierId: g.supplierId, supplierInvoiceRef: g.invoice || undefined,
-      notes: g.notes || undefined, lines: g.lines, importBatchId,
+      notes: g.notes || undefined, lines: g.lines, importBatchId, opening: p.opening,
     });
     codes.push(r.code);
   }

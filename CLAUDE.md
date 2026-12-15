@@ -27,6 +27,7 @@ Per-person 6-digit PINs in Convex env `AUTH_PINS` (JSON, format in `convex/lib/p
 App pages live in `src/app/(app)/<route>/page.tsx` (shell = Sidebar + Header). Nav config: `src/lib/nav.ts`. UI kit: `@/components/ui` (Button, Card, PageHeader, DataTable [rows undefined = loading], Field + inputClass, Badge, Dialog, EmptyState). Reuse it; don't add a UI library. Also Toolbar, FormGrid/Full, Alert, Checkbox. Show errors with `errorMessage()` (`src/lib/errors.ts`). Put `data-dirty` on forms (outlet switch warns). Pages under `(app)` are server files exporting `instant = false` that render a client `*View.tsx`.
 
 ## Tests
+`convex/release.test.ts` fails if a new public function skips the session check: guard it or add it to the allowlist with a reason. Ops: `docs/RELEASE.md`.
 Convex tests use `setup()` from `tests/convexSetup.ts` (seeds outlets A/B, tokens for admin/a/b). Keep test helpers outside `convex/` (Convex would deploy them).
 Theme tokens in `src/app/globals.css` (`--hf-*`). Use the tokens, not hard-coded colors. Modern neutral look: white sidebar, sans-serif (Geist) everywhere, teal only as accent; no textures/serif. Always show the current outlet in the header.
 

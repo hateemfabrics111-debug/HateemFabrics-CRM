@@ -100,6 +100,20 @@ describe("SRS scenario 4: Excel import is validated, previewed, then all-or-noth
   });
 });
 
+describe("opening stock import (go-live)", () => {
+  it("admin loads shelf stock as opening: in stock and value, not in purchase reports", async () => {
+    const { t, tokens, A, p } = await world();
+    const adminA = { token: tokens.admin, outletId: A };
+    const res = await t.mutation(api.imports.commit, { ...adminA, kind: "opening", fileHash: hash("9"), idempotencyKey: key(), fileName: "opening-A.xlsx",
+      rows: [p(2, { date: "2026-01-01", article: "HF-001", meters: "100", amount: "40000" }), p(3, { date: "2026-01-01", article: "HF-002", meters: "20", amount: "16000" })] });
+    expect(res.recordCount).toBe(1);
+    expect((await t.query(api.reports.stock, adminA)).totals).toMatchObject({ regularMm: 120_000, costPaisa: 5_600_000 });
+    expect((await t.query(api.reports.purchases, { ...adminA, from: "2000-01-01", to: today })).totals.count).toBe(0);
+    expect((await t.query(api.purchases.list, adminA))[0].kind).toBe("opening");
+    expect((await t.query(api.imports.list, adminA))[0].kind).toBe("opening");
+  });
+});
+
 describe("SRS scenario 5: reports and dashboard agree with the ledger", () => {
   it("sales/purchase/stock reports total the same as posted records, per outlet and company", async () => {
     const { t, a, tokens, B, p } = await world();
