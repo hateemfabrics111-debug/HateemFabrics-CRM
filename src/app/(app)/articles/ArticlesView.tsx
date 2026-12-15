@@ -52,7 +52,7 @@ export function ArticlesView() {
   );
 }
 
-function ArticleDialog({ article, onClose }: { article: Article | null; onClose: () => void }) {
+export function ArticleDialog({ article, onClose, onSaved }: { article: Article | null; onClose: () => void; onSaved?: (id: Article["_id"]) => void }) {
   const { args } = useScope();
   const create = useMutation(api.articles.create);
   const update = useMutation(api.articles.update);
@@ -82,7 +82,7 @@ function ArticleDialog({ article, onClose }: { article: Article | null; onClose:
     const fields = { name: form.name, fabricType: form.fabricType, color: form.color, design: form.design, description: form.description };
     try {
       if (article) await update({ ...args, id: article._id, ...fields, status: form.status, reason: form.reason });
-      else await create({ ...args, code: form.code, ...fields });
+      else onSaved?.((await create({ ...args, code: form.code, ...fields })).id);
       onClose();
     } catch (err) {
       setError(errorMessage(err));

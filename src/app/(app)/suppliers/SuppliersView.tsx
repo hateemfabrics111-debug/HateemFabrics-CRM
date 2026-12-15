@@ -51,7 +51,7 @@ export function SuppliersView() {
   );
 }
 
-function SupplierDialog({ supplier, onClose }: { supplier: Supplier | null; onClose: () => void }) {
+export function SupplierDialog({ supplier, onClose, onSaved }: { supplier: Supplier | null; onClose: () => void; onSaved?: (id: Supplier["_id"]) => void }) {
   const { args } = useScope();
   const create = useMutation(api.suppliers.create);
   const update = useMutation(api.suppliers.update);
@@ -88,7 +88,7 @@ function SupplierDialog({ supplier, onClose }: { supplier: Supplier | null; onCl
     const fields = { name: form.name, phone: form.phone, contactPerson: form.contactPerson, address: form.address };
     try {
       if (supplier) await update({ ...args, id: supplier._id, ...fields, status: form.status, reason: form.reason });
-      else await create({ ...args, ...fields, confirmDuplicate: confirmDup });
+      else onSaved?.((await create({ ...args, ...fields, confirmDuplicate: confirmDup })).id);
       onClose();
     } catch (err) {
       const msg = errorMessage(err);

@@ -1,6 +1,6 @@
 # Hateem Fabrics CRM — Development Plan
 
-Source: SRS v1.0 (14 Dec 2026). Stack decision: **Next.js 16 + Convex** (replaces the SRS's suggested Node API + PostgreSQL).
+Source: SRS v1.1 (15 Dec 2026; adds stitching Modules 11–13, see §6). Stack decision: **Next.js 16 + Convex** (replaces the SRS's suggested Node API + PostgreSQL).
 
 ## 1. Requirement review
 
@@ -9,7 +9,7 @@ Source: SRS v1.0 (14 Dec 2026). Stack decision: **Next.js 16 + Convex** (replace
 **Gaps / risks to settle before build**
 | # | Issue | Proposed resolution |
 |---|---|---|
-| 1 | "CRM" name, but customer CRM is out of scope | Treat as inventory/ERP. Removed the placeholder `customers` table. |
+| 1 | v1.1 brings in basic customer details (stitching only) | No customer master: store a **customer snapshot** (name, phone) on each stitching order; autofill from past orders by phone. Loyalty/CRM still out. |
 | 2 | Decimal precision (3dp m, 2dp PKR) — Convex has no DECIMAL | Store **meters as integer mm** and **PKR as integer paisa**. Never use floats for balances. |
 | 3 | Unit-cost drift on partial sales | Each lot keeps `remainingCostPaisa`; COGS = round(remainingCost × soldMm / remainingMm); the last sale takes the whole remainder. Worked example: 20,000 − 18,800 = 1,200 ✔ |
 | 4 | Row locking / no overselling | Convex mutations are serializable (OCC), so the lot balance check and write happen in one mutation. |
@@ -21,7 +21,7 @@ Source: SRS v1.0 (14 Dec 2026). Stack decision: **Next.js 16 + Convex** (replace
 | 10 | Reserved meters mentioned but undefined | Out of v1 unless client defines reservations. |
 | 11 | Discrepancy/return flow | Admin resolution: `returnToSource` or `writeOff` (with reason) — confirm policy. |
 
-**Client confirmations (SRS §10):** outlet names, PKR, roll tracking, shared catalog, transfer discrepancy policy, cut-piece threshold, backdated-entry policy, import volumes.
+**Client confirmations (SRS §10, §13):** outlet names, PKR, roll tracking, shared catalog, transfer discrepancy policy, cut-piece threshold, backdated-entry policy, import volumes; stitching: shared tailor directory, payment tracking, garment/measurement templates, rework policy, delivery with unpaid balance (default: allowed with warning), SMS/WhatsApp (default: not in v1).
 
 ## 2. Architecture
 
@@ -45,11 +45,62 @@ Indexes: `by_outlet_date`, `by_outlet_article`, `by_code`, `by_idempotency`, `by
 |---|---|---|
 | **0. Setup** ✅ | Convex project, theme, app shell + nav, shared UI kit (Table, Form, Dialog, Money/Meters formatters), Vitest + `convex-test` | Shell renders, CI lint/test green |
 | **1. Foundation** ✅ | Auth, roles, outlets CRUD, user↔outlet, outlet switcher + View All, `requireScope`, suppliers (dup check), articles, audit log | SRS scenario 1 passes |
-| **2. Inventory** | Purchases (multi-line, atomic), lots + ledger, stock screen, sales (lot/piece, COGS), cut-piece conversion, reversals (admin) | Scenario 2 (50/47/3, sell 4 fails), concurrent-sale test |
+| **2. Inventory** ✅ | Purchases (multi-line, atomic), lots + ledger, stock screen, sales (lot/piece, COGS), cut-piece conversion, reversals (admin) | Scenario 2 (50/47/3, sell 4 fails), concurrent-sale test |
+| **2b. Stitching** | Tailors (shared, dup check, workload), stitching orders (fabric from our sale *or* customer's own), assignment/reassignment, status workflow, custody events, customer + tailor payments, overdue flags, customer slip + tailor work slip | §6 acceptance |
 | **3. Multi-outlet** | Transfers draft→dispatch→receive/partial→discrepancy resolution, child lots, transit location, consolidated queries | Scenario 3 |
-| **4. Bulk & reports** | Templates download, upload→validate→preview→commit, import history; dashboard; sales/purchase/stock PDFs | Scenarios 4 & 5 |
+| **4. Bulk & reports** | Templates download, upload→validate→preview→commit, import history; dashboard (incl. stitching KPIs); sales/purchase/stock PDFs + stitching PDFs (order list, delivery schedule, tailor settlement) | Scenarios 4 & 5 |
 | **5. Release** | Permission + concurrency test suite, backup/restore drill, opening-stock import, UAT, prod deploy (Vercel + Convex prod), training | Client sign-off |
+
+## 4a. Phase 2 notes
+- Cost of goods = remaining cost × sold mm ÷ remaining mm (half-up, BigInt); the last sale from a roll/piece takes the exact remainder, so no paisa drift.
+- Reversals (admin, outlet selected, reason required): sale → meters + cost back on the roll/piece; purchase → only if no roll was sold/cut/moved. Cut conversions can't be reversed yet.
+- Backdating: any past date allowed, future rejected (policy still to confirm).
+- Not yet: supplier/article detail-history pages, opening-stock import, aggregated-by-article stock view (filter by search instead), paging beyond 300–500 rows.
 
 ## 5. Routes
 
-`/login` · `/dashboard` · `/suppliers` · `/articles` · `/purchases` (+`/new`, `/[id]`) · `/stock` · `/sales` (+`/new`) · `/transfers` (+`/[id]`) · `/cut-pieces` · `/reports` · `/imports` · `/settings` (admin: outlets, users)
+`/login` · `/dashboard` · `/suppliers` · `/articles` · `/purchases` (+`/new`, `/[id]`) · `/stock` · `/sales` (+`/new`) · `/transfers` (+`/[id]`) · `/cut-pieces` · `/tailors` (+`/[id]`) · `/stitching` (+`/new`, `/[id]`, `/[id]/slip`, `/[id]/work-slip`) · `/reports` · `/imports` · `/settings` (admin: outlets, users)
+
+## 6. Stitching module (SRS v1.1 Modules 11–13)
+
+Hateem Fabrics also takes stitching orders. Two cases: (a) the customer **buys fabric from us** and orders stitching; (b) the customer **brings their own fabric**. A registered tailor does the work; the customer charge and tailor fee are tracked separately with delivery date and work status.
+
+**Placement:** spec lists it under Phase 4. Planned as **Phase 2b**, right after sales exist (case (a) links to a sale line). Tailors and case (b) orders only need Phase 1, so they can start earlier if needed.
+
+### Rules
+- **No inventory effect from stitching.** Case (a) links to an existing posted sale line at the same outlet (or a sale is created first); stock is deducted once, by the sale. Case (b) records fabric description, meters/pieces and condition only: no article, supplier, sale or stock movement.
+- **Allocation limit:** sum of meters allocated to stitching across all orders ≤ meters sold on that sale line (checked in the same mutation). A sale line with allocations can't be reversed without first releasing them.
+- **Fabric sale amount stays separate** from stitching charges; never double-count fabric revenue.
+- **Money in paisa**, all non-negative. Customer charge and tailor fee are stored on the order; changes need a reason + audit. Tailor fee required before handover.
+- **Payments ledger** (`stitchingPayments`): `customer_receipt`, `customer_refund`, `tailor_payout`, `tailor_payout_reversal`, with amount, business date, method (cash/bank/other), reference, actor, `idempotencyKey`.
+  - Customer balance = customer charge − (receipts − refunds). Tailor payable = tailor fee − (payouts − reversals). Reject overpayment (balance < 0) unless an admin adjustment with reason.
+- **Expected margin** = customer charge − tailor fee (not net profit). Revenue/cost recognised at **Delivered** for reports; cash receipts/payouts reported separately.
+- **Overdue** = promised delivery date < today (Asia/Karachi) and status not Delivered/Cancelled. Also flag due today / upcoming.
+- **Access:** order outlet's operators + admin only, even though tailors are shared. Customer phone and measurements are never returned to other outlets.
+
+### Status workflow (server-enforced transitions)
+`booked → assigned → with_tailor → ready → delivered`; `cancelled` from any state before delivered; `rework`: ready/delivered → with_tailor (history kept).
+| Transition | Requires |
+|---|---|
+| → assigned | active tailor + tailor fee |
+| → with_tailor | handover date, qty, fabric condition |
+| → ready | return date, qty, quality check |
+| → delivered | actual delivery date; warn if customer balance > 0 (allowed by default) |
+| → cancelled | reason, fabric-return confirmation, financial resolution (refund/payout settled) |
+| reassign | fabric returned/handed over from previous tailor + previous tailor's fee settled; old assignment kept |
+
+### Data model additions
+`tailors` (code TLR-0001, name, phone required, phoneDigits, address, specialty, defaultRatePaisa, notes, status, creator; searchIndex) · `stitchingOrders` (outlet, code STC-…, bookingDate, customerName, customerPhone, sourceType `our_sale`/`own_fabric`, externalFabric{description, meters, pieces, condition}, promisedDate, tailorReturnTarget, status, customerChargePaisa, tailorFeePaisa, currentAssignmentId, deliveredDate) · `stitchingItems` (order, garmentType, qty, measurements (key→value), design, instructions) · `stitchingFabricAllocations` (order, saleLineId, mm) · `stitchingAssignments` (order, tailor, feePaisa, assignedDate, handover/return dates+qty+condition, status `active`/`closed`) · `stitchingEvents` (order, type, from/to status, reason, actor, payload) · `stitchingPayments` (above).
+Indexes: `by_outlet_status`, `by_outlet_promisedDate`, `by_tailor_status`, `by_saleLine`, `by_order`.
+
+### Screens
+- **Tailors:** search/add/edit (admin edits/deactivates), profile with active orders, workload and payable summary.
+- **Stitching orders:** list with filters (tailor, status, source type, booking/delivery dates, overdue); Add Order (choose source: pick sale line(s) + meters, or describe own fabric; garments + measurements; charges; promised date; optional tailor); order detail with status timeline, assignment history, payments, balances; print **customer slip** (no tailor fee) and **tailor work slip** (no customer charge).
+- **Dashboard (Phase 4):** booked / in progress / ready / due today / overdue / delivered counts; customer charges, tailor fees, expected margin, receivables, payables.
+
+### Acceptance (SRS §13 + worked example)
+1. Tailor registered at Outlet A is selectable at B; operator A can't read B's orders; admin All-Outlets totals = sum of outlet subtotals.
+2. Linked-sale order deducts stock once (only the sale); own-fabric order creates no stock movement; allocating more meters than sold fails.
+3. Worked example: fabric sale 4,000; customer charge 2,000; tailor fee 1,200 → margin 800. Customer pays 500 → balance 1,500. Tailor paid 400 → payable 800. Fabric sale stays 4,000; revenue at delivery = 6,000.
+4. Overpayment rejected; repeated payment submit (same idempotency key) records once.
+5. Reassignment and cancellation keep custody + settlement history; status/overdue/balances match history.

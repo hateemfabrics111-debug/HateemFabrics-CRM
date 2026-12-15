@@ -2,7 +2,7 @@
 
 # Hateem Fabrics CRM
 
-Multi-outlet fabric inventory (purchases, rolls, sales, cut pieces, transfers, Excel import, PDF reports). Plan: `docs/PLAN.md` (read only the section you need). Full SRS: client PDF (not in repo).
+Multi-outlet fabric inventory (purchases, rolls, sales, cut pieces, transfers, Excel import, PDF reports) + stitching orders with tailors (SRS v1.1). Plan: `docs/PLAN.md` (read only the section you need). Full SRS: client PDF (not in repo).
 
 ## Stack
 Next.js 16.5 App Router (`src/app`, alias `@/*`), React 19, TS strict, `cacheComponents` on. Backend = Convex (`convex/`). Run: `npx convex dev` + `npm run dev`. Checks: `npm run lint`, `npm run typecheck`, `npm test` (Vitest; Convex tests use `// @vitest-environment edge-runtime` + `convex-test`), `npm run build`. Commit `convex/_generated`.
@@ -16,9 +16,10 @@ Per-person 6-digit PINs in Convex env `AUTH_PINS` (JSON, format in `convex/lib/p
 - Shared masters (suppliers/articles): any user creates, admin edits. Log changes with `audit()` (`convex/lib/audit.ts`). Sequential codes via `nextCode()`.
 - Stock changes only inside mutations that also append `stockMovements` + update the lot/piece balance in the same mutation. Reject negative balances.
 - Posted records are immutable: corrections = reversal + replacement, with an `auditLogs` entry (actor, outlet, reason).
-- Posting mutations take an `idempotencyKey`.
+- Posting mutations take an `idempotencyKey` (client: `useIdempotencyKey()` in `src/lib/forms.ts`). Ledger helpers (`prorate`, `addMovement`, `assertMm/Paisa/BusinessDate`, `todayKarachi`) live in `convex/lib/ledger.ts`. Entry pages wrap in `<WriteGuard>`; admin reversals use `<ReverseDialog>`.
 - Business dates = `"YYYY-MM-DD"` Asia/Karachi; timestamps = UTC ms.
-- Out of scope: customers, invoicing, payments, tax, e-commerce.
+- Stitching (PLAN §6): never moves stock (linked sale already did); allocations ≤ sold meters; customer charge and tailor fee separate; payments are a ledger, no overpayment.
+- Out of scope: customer master/loyalty, general invoicing, supplier payables, tax, e-commerce. Only basic customer details on stitching orders.
 
 ## UI
 App pages live in `src/app/(app)/<route>/page.tsx` (shell = Sidebar + Header). Nav config: `src/lib/nav.ts`. UI kit: `@/components/ui` (Button, Card, PageHeader, DataTable [rows undefined = loading], Field + inputClass, Badge, Dialog, EmptyState). Reuse it; don't add a UI library. Also Toolbar, FormGrid/Full, Alert, Checkbox. Show errors with `errorMessage()` (`src/lib/errors.ts`). Put `data-dirty` on forms (outlet switch warns). Pages under `(app)` are server files exporting `instant = false` that render a client `*View.tsx`.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import s from "./ui.module.css";
 
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(" ");
@@ -35,11 +35,16 @@ export type Column<T> = {
   render: (row: T) => ReactNode;
   align?: "left" | "right";
 };
-export function DataTable<T>({ columns, rows, rowKey, empty = "No records yet." }: {
+export function DataTable<T>({ columns, rows, rowKey, empty = "No records yet.", onRowClick, renderExpanded, footer }: {
   columns: Column<T>[];
   rows: T[] | undefined; // undefined = loading (Convex useQuery)
   rowKey: (row: T) => string;
   empty?: string;
+  onRowClick?: (row: T) => void;
+  /** Extra full-width row under a row (return null to skip). */
+  renderExpanded?: (row: T) => ReactNode | null;
+  /** Totals row cells keyed by column key. */
+  footer?: Record<string, ReactNode>;
 }) {
   return (
     <div className={s.tableWrap}>
@@ -48,12 +53,23 @@ export function DataTable<T>({ columns, rows, rowKey, empty = "No records yet." 
           <tr>{columns.map((c) => <th key={c.key} className={cx(c.align === "right" && s.right)}>{c.header}</th>)}</tr>
         </thead>
         <tbody>
-          {rows?.map((r) => (
-            <tr key={rowKey(r)}>
-              {columns.map((c) => <td key={c.key} className={cx(c.align === "right" && s.right, c.align === "right" && "num")}>{c.render(r)}</td>)}
-            </tr>
-          ))}
+          {rows?.map((r) => {
+            const extra = renderExpanded?.(r);
+            return (
+              <Fragment key={rowKey(r)}>
+                <tr onClick={onRowClick && (() => onRowClick(r))} className={cx(onRowClick && s.clickable)}>
+                  {columns.map((c) => <td key={c.key} className={cx(c.align === "right" && s.right, c.align === "right" && "num")}>{c.render(r)}</td>)}
+                </tr>
+                {extra && <tr className={s.expanded}><td colSpan={columns.length}>{extra}</td></tr>}
+              </Fragment>
+            );
+          })}
         </tbody>
+        {footer && rows && rows.length > 0 && (
+          <tfoot>
+            <tr>{columns.map((c) => <td key={c.key} className={cx(c.align === "right" && s.right, c.align === "right" && "num")}>{footer[c.key]}</td>)}</tr>
+          </tfoot>
+        )}
       </table>
       {rows === undefined && <div className={s.tableNote}>Loading…</div>}
       {rows?.length === 0 && <div className={s.tableNote}>{empty}</div>}
@@ -139,3 +155,29 @@ export function Checkbox({ checked, onChange, children }: { checked: boolean; on
 }
 
 export const mutedClass = s.muted;
+
+export function Stats({ items }: { items: { label: string; value: ReactNode; hint?: ReactNode }[] }) {
+  return (
+    <div className={s.stats}>
+      {items.map((i) => (
+        <div key={i.label} className={s.stat}>
+          <div className={s.statLabel}>{i.label}</div>
+          <div className={s.statValue}>{i.value}</div>
+          {i.hint && <div className={s.statHint}>{i.hint}</div>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Small section heading inside a page. */
+export function Section({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <section className={s.section}>
+      <div className={s.sectionHead}><h2>{title}</h2>{actions}</div>
+      {children}
+    </section>
+  );
+}
+
+export const linesClass = s.lines;
