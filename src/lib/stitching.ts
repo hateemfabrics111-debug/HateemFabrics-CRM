@@ -11,11 +11,3 @@ export const EVENT_LABEL: Record<string, string> = {
   booked: "Order booked", assigned: "Tailor assigned", reassigned: "Tailor changed", handover: "Fabric handed to tailor", ready: "Back from tailor",
   delivered: "Delivered to customer", rework: "Sent for rework", cancelled: "Cancelled", charges: "Charges changed", dates: "Dates changed", payment: "Payment",
 };
-
-/** "Chest: 40\nLength 42" -> [{name, value}] */
-export function parseMeasurements(text: string) {
-  return text.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
-    const m = /^(.+?)\s*[:=\-]?\s+([^\s].*)$/.exec(l) ?? /^(.+?):(.*)$/.exec(l);
-    return m ? { name: m[1].replace(/:$/, "").trim(), value: m[2].trim() } : { name: l, value: "" };
-  }).filter((m) => m.name && m.value);
-}

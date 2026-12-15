@@ -292,13 +292,43 @@ export const rework = mutation({
  * they've been paid. Sale allocations are released; the fabric sale itself is unchanged.
  */
 export const cancel = mutation({
-  args: { ...scopeArgs, id: v.id("stitchingOrders"), reason: v.string(), fabricReturned: v.boolean() },
+  args: {
+    ...scopeArgs, id: v.id("stitchingOrders"), reason: v.string(), fabricReturned: v.boolean(),
+    /** Settled by mutual agreement: refund some/all/none of what the customer paid, pay the tailor some/none of their fee. */
+    customerRefundPaisa: v.optional(v.number()),
+    tailorPayPaisa: v.optional(v.number()),
+    method: v.optional(paymentMethod),
+    date: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     const { scope, order } = await writeScope(ctx, args);
     expect(order, OPEN, "cancel");
     const reason = required(args.reason, "Reason", 300);
     if (!args.fabricReturned) throw new ConvexError("Confirm the fabric has been returned to the shop or customer.");
-    const b = await balances(ctx, order);
+    const date = args.date ?? todayKarachi();
+    assertBusinessDate(date, "Cancel date");
+    const refund = args.customerRefundPaisa ?? 0;
+    const pay = args.tailorPayPaisa ?? 0;
+    assertPaisa(refund, "Refund");
+    assertPaisa(pay, "Tailor payment");
+    let b = await balances(ctx, order);
+    const pkr = (p: number) => `PKR ${(p / 100).toFixed(2)}`;
+    if (refund > b.customerReceived) throw new ConvexError(`Customer has only paid ${pkr(b.customerReceived)}.`);
+    const active = order.currentAssignmentId ? await ctx.db.get(order.currentAssignmentId) : null;
+    const owed = active && active.status === "active" ? active.feePaisa - (b.paidByAssignment.get(active._id) ?? 0) : 0;
+    if (pay > owed) throw new ConvexError(owed ? `Tailor is only owed ${pkr(owed)}.` : "No tailor to pay on this order.");
+    const method = args.method ?? "cash";
+    const settle = async (direction: "customer_refund" | "tailor_payout", amountPaisa: number) => {
+      await ctx.db.insert("stitchingPayments", {
+        orderId: order._id, outletId: order.outletId, direction, amountPaisa, businessDate: date, method,
+        assignmentId: direction === "tailor_payout" ? active!._id : undefined, tailorId: direction === "tailor_payout" ? active!.tailorId : undefined,
+        reference: "On cancel", actorId: scope.user._id, idempotencyKey: `${order._id}:cancel:${direction}`,
+      });
+      await event(ctx, order, scope.user._id, "payment", undefined, `${direction.replace(/_/g, " ")} ${pkr(amountPaisa)} (on cancel)`);
+    };
+    if (refund) await settle("customer_refund", refund);
+    if (pay) await settle("tailor_payout", pay);
+    if (refund || pay) b = await balances(ctx, order);
     for (const a of b.assignments) {
       const paid = b.paidByAssignment.get(a._id) ?? 0;
       await ctx.db.patch(a._id, { feePaisa: paid, status: "closed", closeReason: a.status === "active" ? `Order cancelled: ${reason}` : a.closeReason });
@@ -310,7 +340,7 @@ export const cancel = mutation({
     await audit(ctx, scope, {
       action: "stitching.cancel", entity: "stitchingOrders", entityId: order._id,
       before: { status: order.status, charge: order.customerChargePaisa, tailorFee: b.tailorFee },
-      after: { status: "cancelled", charge: b.customerReceived, tailorFee: b.tailorPaid }, reason,
+      after: { status: "cancelled", charge: b.customerReceived, tailorFee: b.tailorPaid, refund, tailorPay: pay }, reason,
     });
   },
 });

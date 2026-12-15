@@ -20,6 +20,8 @@ Short guide for shop staff and the owner. Keep it next to the shop computer.
 | Take a stitching order | **Stitching Orders → New order** | Fabric from our sale or the customer's own. Customer name, phone, charge, promised date. |
 | Give work to a tailor / mark ready / deliver | **Stitching Orders** → the order | Use the buttons on the order. Print the customer slip and the tailor slip. |
 | Record a payment | Stitching order → **Payment** | Customer advance or balance; payout to tailor. |
+| Cancel a stitching order | Stitching order → **Cancel order** | Enter what was agreed: refund to customer (0 = we keep the advance) and payment to tailor (0 = nothing). |
+| Fabric short or damaged after a transfer | Transfers → the transfer → **Resolve outstanding…** | Return the meters to the original roll, or write them off. A reason is required. |
 | See today's numbers | **Dashboard** | Sales, margin, stock, stitching due today and overdue. |
 | Print a report | **Reports** | Pick the report and dates → **Download PDF**. |
 
@@ -41,6 +43,6 @@ Short guide for shop staff and the owner. Keep it next to the shop computer.
 ## Owner / admin only
 
 - Switch outlets or view **All Outlets** (view only) from the header.
-- Reverse purchases, sales and transfer differences; edit suppliers, articles, tailors.
+- Reverse purchases and sales; edit suppliers, articles, tailors.
 - Opening stock import and **Settings** (outlet names).
 - People and PINs are changed by the system administrator (see `docs/RELEASE.md`).

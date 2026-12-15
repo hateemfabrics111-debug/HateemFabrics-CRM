@@ -258,8 +258,8 @@ export const resolve = mutation({
     mm: v.number(), date: v.string(), reason: v.string(),
   },
   handler: async (ctx, args) => {
+    // Either outlet's staff (or an admin with one of them selected) settles a shortfall; load() rejects anyone else.
     const scope = await requireScope(ctx, args.token, args.outletId, "write");
-    if (scope.user.role !== "admin") throw new ConvexError("FORBIDDEN");
     const t = await load(ctx, scope, args.id);
     if (t.status !== "in_transit" && t.status !== "discrepancy") throw new ConvexError(`Transfer is ${t.status.replace("_", " ")}.`);
     const reason = required(args.reason, "Reason", 300);

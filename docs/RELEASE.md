@@ -43,7 +43,7 @@ Drill (2026-12-15, dev): exported a snapshot, restored it with `--replace-all` (
 
 ## 6. Corrections
 
-Posted records are never edited. An admin **reverses** a wrong purchase, sale or transfer line (with a reason) and the correct one is entered again. Every reversal is in the audit log.
+Posted records are never edited. An admin **reverses** a wrong purchase or sale (with a reason) and the correct one is entered again. Every reversal is in the audit log.
 
 ## 7. UAT checklist (client sign-off)
 
@@ -55,10 +55,10 @@ Run on the live site with test data in one outlet, then reverse it.
 | 2 | Purchase 50 m → stock 50 m; sell 47 m → 3 m left; selling 4 m is refused | ☐ |
 | 3 | Cut 3 m into pieces; sell one piece from Sales | ☐ |
 | 4 | Transfer 10 m A→B: A drops on dispatch, B rises only after Receive; company total unchanged | ☐ |
-| 5 | Receive less than sent with a note; admin returns / writes off the rest | ☐ |
+| 5 | Receive less than sent with a note; staff return / write off the rest (reason logged) | ☐ |
 | 6 | Excel purchase import with one wrong row → nothing imported; fix → imported | ☐ |
 | 7 | Excel sales import takes the oldest roll first | ☐ |
-| 8 | Stitching order: book → assign tailor → handover → ready → deliver; payments, slips print | ☐ |
+| 8 | Stitching order: book → assign tailor → handover → ready → deliver; payments, slips print; cancel one with a partial refund + tailor payment | ☐ |
 | 9 | Dashboard and each report (PDF) match the screens | ☐ |
 | 10 | Admin reverses a sale; stock returns; reason visible in history | ☐ |
 | 11 | Backdated entry accepted; future date refused | ☐ |

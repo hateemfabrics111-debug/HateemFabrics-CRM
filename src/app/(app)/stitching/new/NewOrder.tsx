@@ -8,13 +8,12 @@ import { Alert, Button, Card, Field, FormGrid, Full, PageHeader, Section, inputC
 import { errorMessage } from "@/lib/errors";
 import { businessDate, formatMeters, parseMeters, parsePkr } from "@/lib/format";
 import { useIdempotencyKey } from "@/lib/forms";
-import { parseMeasurements } from "@/lib/stitching";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
 import { TailorDialog } from "../../tailors/TailorsView";
 
-type Item = { garmentType: string; qty: string; measurements: string; design: string; instructions: string };
-const emptyItem = (): Item => ({ garmentType: "", qty: "1", measurements: "", design: "", instructions: "" });
+type Item = { garmentType: string; qty: string; design: string; instructions: string };
+const emptyItem = (): Item => ({ garmentType: "", qty: "1", design: "", instructions: "" });
 const GARMENTS = ["Shalwar kameez", "Kurta", "Shirt", "Trouser", "Waistcoat", "Sherwani", "Frock", "Lehenga", "Other"];
 
 export function NewOrder() {
@@ -77,7 +76,7 @@ export function NewOrder() {
         ...args, idempotencyKey: key, bookingDate: booking, customerName: name, customerPhone: phone, sourceType: source,
         allocations: source === "our_sale" ? allocations.map((a) => ({ saleLineId: a.saleLineId as Id<"saleLines">, mm: a.mm! })) : undefined,
         ownFabric: source === "own_fabric" ? { description: fabric.description, mm: fabricMm ?? undefined, pieces: fabric.pieces ? Number(fabric.pieces) : undefined, condition: fabric.condition } : undefined,
-        items: items.map((i) => ({ garmentType: i.garmentType, qty: Number(i.qty), measurements: parseMeasurements(i.measurements), design: i.design, instructions: i.instructions })),
+        items: items.map((i) => ({ garmentType: i.garmentType, qty: Number(i.qty), measurements: [], design: i.design, instructions: i.instructions })),
         customerChargePaisa: chargeP!, promisedDate: promised, tailorReturnTarget: target || undefined, notes,
         tailor: tailorId ? { tailorId: tailorId as Id<"tailors">, feePaisa: feeP! } : undefined,
       });
@@ -160,13 +159,12 @@ export function NewOrder() {
                     <input className={inputClass()} list="garments" value={it.garmentType} onChange={(e) => setItem(i, { garmentType: e.target.value })} />
                   </Field>
                   <Field label="Quantity *"><input className={inputClass()} inputMode="numeric" value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value.replace(/\D/g, "") })} /></Field>
-                  <Field label="Measurements" hint="One per line, e.g. Chest: 40">
-                    <textarea className={inputClass()} value={it.measurements} onChange={(e) => setItem(i, { measurements: e.target.value })} placeholder={"Length: 42\nChest: 40\nSleeve: 23"} />
-                  </Field>
-                  <div style={{ display: "grid", gap: 14 }}>
-                    <Field label="Design"><input className={inputClass()} value={it.design} onChange={(e) => setItem(i, { design: e.target.value })} /></Field>
-                    <Field label="Instructions"><input className={inputClass()} value={it.instructions} onChange={(e) => setItem(i, { instructions: e.target.value })} /></Field>
-                  </div>
+                  <Full><Field label="Design"><input className={inputClass()} value={it.design} onChange={(e) => setItem(i, { design: e.target.value })} /></Field></Full>
+                  <Full>
+                    <Field label="Notes for tailor" hint="Sizes, style, special requests: anything the tailor needs.">
+                      <textarea className={inputClass()} rows={3} maxLength={500} value={it.instructions} onChange={(e) => setItem(i, { instructions: e.target.value })} />
+                    </Field>
+                  </Full>
                   {items.length > 1 && <Full><Button variant="ghost" size="sm" onClick={() => setItems(items.filter((_, j) => j !== i))}>Remove garment</Button></Full>}
                 </FormGrid>
               </div>

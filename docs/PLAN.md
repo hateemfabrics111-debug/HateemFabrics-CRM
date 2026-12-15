@@ -130,3 +130,10 @@ Indexes: `by_outlet_status`, `by_outlet_promisedDate`, `by_tailor_status`, `by_s
 - Backup/restore drill done on dev (see `docs/RELEASE.md`). Security headers in `next.config.ts` (no CSP yet: would need tuning for Convex websockets and blob PDFs).
 - Runbook + UAT checklist: `docs/RELEASE.md`. Staff training: `docs/USER_GUIDE.md`.
 - Remaining (people, not code): push + prod deploy, prod `AUTH_PINS`, real outlet names, opening stock count, backups enabled, UAT sign-off, training session.
+
+## §10 Client decisions (2026-12-15)
+- **Measurements:** no template; one free-text *Notes for tailor* box per garment (stored in `instructions`; old measurement pairs still display).
+- **Cancelled stitching orders:** settled by mutual agreement in the Cancel dialog: refund any part (or none) of the customer's payments, pay the tailor any part (or none) of the fee still owed. Payments are recorded, then charge = kept amount and fee = paid amount, so nothing stays open.
+- **Excel import:** 1,500 rows per file is enough; sales import FIFO from regular rolls only is accepted.
+- **Transfer shortfalls:** operators of the sending or receiving outlet can return or write off missing meters (reason required, logged); admin too.
+- Still open: rework policy (current: allowed any time before delivery) and delivery with unpaid balance (current: allowed with a warning).

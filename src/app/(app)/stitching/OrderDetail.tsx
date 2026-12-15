@@ -97,8 +97,8 @@ export function OrderDetail({ id, onClose }: { id: Id<"stitchingOrders">; onClos
           <Section title="Garments">
             <DataTable rows={o.items} rowKey={(i) => i._id} columns={[
               { key: "g", header: "Garment", render: (i) => `${i.garmentType} × ${i.qty}` },
-              { key: "m", header: "Measurements", render: (i) => i.measurements.map((m) => `${m.name} ${m.value}`).join(" · ") || "—" },
-              { key: "d", header: "Design / instructions", render: (i) => [i.design, i.instructions].filter(Boolean).join(" — ") || "—" },
+              { key: "d", header: "Design", render: (i) => i.design || "—" },
+              { key: "n", header: "Notes", render: (i) => <span style={{ whiteSpace: "pre-line" }}>{itemNotes(i) || "—"}</span> },
             ]} />
           </Section>
           <Section title="Tailors">
@@ -165,7 +165,7 @@ function ActionDialog({ order: o, action, onClose }: { order: Order; action: Act
     date: businessDate(), tailorId: "", fee: "", qty: String(pieces), note: "", reason: "",
     prevFee: current ? String(current.paidPaisa / 100) : "0",
     direction: o.totals.customerBalance > 0 ? "customer_receipt" : "tailor_payout",
-    amount: "", method: "cash", reference: "",
+    amount: "", method: "cash", reference: "", refund: "0", tailorPay: "0",
     charge: String(o.totals.customerCharge / 100), tailorFee: current ? String(current.feePaisa / 100) : "",
     promised: o.promisedDate, target: o.tailorReturnTarget ?? "",
   });
@@ -192,7 +192,7 @@ function ActionDialog({ order: o, action, onClose }: { order: Order; action: Act
         case "ready": await m.ready({ ...base, date: f.date, qty: Number(f.qty), quality: f.note }); break;
         case "deliver": await m.deliver({ ...base, date: f.date }); break;
         case "rework": await m.rework({ ...base, reason: f.reason }); break;
-        case "cancel": await m.cancel({ ...base, reason: f.reason, fabricReturned: check }); break;
+        case "cancel": await m.cancel({ ...base, reason: f.reason, fabricReturned: check, customerRefundPaisa: money("refund") ?? 0, tailorPayPaisa: money("tailorPay") ?? 0, method: f.method as "cash", date: f.date }); break;
         case "payment": await m.payment({ ...base, idempotencyKey: key, direction: f.direction as "customer_receipt", amountPaisa: money("amount")!, businessDate: f.date, method: f.method as "cash", reference: f.reference }); break;
         case "charges": await m.charges({ ...base, customerChargePaisa: money("charge")!, tailorFeePaisa: current ? money("tailorFee")! : undefined, reason: f.reason }); break;
         case "dates": await m.dates({ ...base, promisedDate: f.promised, tailorReturnTarget: f.target || undefined, reason: f.reason }); break;
@@ -238,13 +238,30 @@ function ActionDialog({ order: o, action, onClose }: { order: Order; action: Act
     ready: <>{dateField("Return date")}<Field label="Pieces received *"><input className={inputClass()} inputMode="numeric" value={f.qty} onChange={set("qty")} /></Field><Full><Field label="Quality check"><input className={inputClass()} value={f.note} onChange={set("note")} placeholder="OK" /></Field></Full></>,
     deliver: <>{dateField("Delivery date")}{o.totals.customerBalance > 0 && <Full><Alert>Customer still owes <b>{formatPkr(o.totals.customerBalance)}</b>. You can deliver anyway; the balance stays on the order. Record a payment first if they&apos;re paying now.</Alert></Full>}</>,
     rework: reasonField,
-    cancel: (
-      <>
-        <Full><Alert>On cancel, the customer charge becomes what they&apos;ve paid ({formatPkr(o.totals.customerReceived)}), and each tailor&apos;s fee becomes what they&apos;ve been paid ({formatPkr(o.totals.tailorPaid)}). Record any refund or tailor payment first. Linked fabric sales are not changed.</Alert></Full>
-        {reasonField}
-        <Full><Checkbox checked={check} onChange={setCheck}>Fabric has been returned (to the shop or customer)</Checkbox></Full>
-      </>
-    ),
+    cancel: (() => {
+      const owed = current ? current.feePaisa - current.paidPaisa : 0;
+      const refund = money("refund") ?? 0;
+      const pay = money("tailorPay") ?? 0;
+      return (
+        <>
+          <Full><Alert tone="info">Settle money as agreed with the customer and tailor. Enter 0 to refund nothing or pay nothing. Linked fabric sales are not changed.</Alert></Full>
+          <Field label={`Refund to customer (paid ${formatPkr(o.totals.customerReceived)})`} hint={o.totals.customerReceived ? `We keep ${formatPkr(Math.max(0, o.totals.customerReceived - refund))}` : undefined}>
+            <input className={inputClass(money("refund") === null || refund > o.totals.customerReceived)} inputMode="decimal" value={f.refund} onChange={set("refund")} disabled={!o.totals.customerReceived} />
+          </Field>
+          <Field label={current ? `Pay tailor now (owed up to ${formatPkr(owed)})` : "Pay tailor now"} hint={current ? `Rest of the tailor fee is dropped` : "No tailor on this order"}>
+            <input className={inputClass(money("tailorPay") === null || pay > owed)} inputMode="decimal" value={f.tailorPay} onChange={set("tailorPay")} disabled={!current || owed <= 0} />
+          </Field>
+          {(refund > 0 || pay > 0) && (
+            <>
+              {dateField("Payment date")}
+              <Field label="Method"><select className={inputClass()} value={f.method} onChange={set("method")}><option value="cash">Cash</option><option value="bank">Bank</option><option value="other">Other</option></select></Field>
+            </>
+          )}
+          {reasonField}
+          <Full><Checkbox checked={check} onChange={setCheck}>Fabric has been returned (to the shop or customer)</Checkbox></Full>
+        </>
+      );
+    })(),
     payment: (
       <>
         <Field label="Type *">
@@ -300,14 +317,14 @@ function SlipHead({ o, title }: { o: Order; title: string }) {
 function Garments({ o, withInstructions }: { o: Order; withInstructions?: boolean }) {
   return (
     <table style={{ width: "100%", borderCollapse: "collapse", margin: "10px 0" }}>
-      <thead><tr>{["Garment", "Qty", "Measurements", withInstructions ? "Design / instructions" : "Design"].map((h) => <th key={h} style={{ textAlign: "left", borderBottom: "1px solid #000", padding: 4 }}>{h}</th>)}</tr></thead>
+      <thead><tr>{["Garment", "Qty", "Design", ...(withInstructions ? ["Notes"] : [])].map((h) => <th key={h} style={{ textAlign: "left", borderBottom: "1px solid #000", padding: 4 }}>{h}</th>)}</tr></thead>
       <tbody>
         {o.items.map((i) => (
           <tr key={i._id}>
             <td style={{ padding: 4, verticalAlign: "top" }}>{i.garmentType}</td>
             <td style={{ padding: 4, verticalAlign: "top" }}>{i.qty}</td>
-            <td style={{ padding: 4, verticalAlign: "top" }}>{i.measurements.map((m) => `${m.name}: ${m.value}`).join(", ")}</td>
-            <td style={{ padding: 4, verticalAlign: "top" }}>{withInstructions ? [i.design, i.instructions].filter(Boolean).join(" — ") : i.design}</td>
+            <td style={{ padding: 4, verticalAlign: "top" }}>{i.design}</td>
+            {withInstructions && <td style={{ padding: 4, verticalAlign: "top", whiteSpace: "pre-line" }}>{itemNotes(i)}</td>}
           </tr>
         ))}
       </tbody>
@@ -342,4 +359,9 @@ function TailorSlip({ o }: { o: Order }) {
       <p><b>Agreed fee:</b> {formatPkr(a?.feePaisa ?? 0)}</p>
     </div>
   );
+}
+
+/** Notes are free text; orders from before notes-only still show their old measurement pairs. */
+function itemNotes(i: { instructions?: string; measurements: { name: string; value: string }[] }) {
+  return [i.instructions, i.measurements.map((m) => `${m.name}: ${m.value}`).join(", ")].filter(Boolean).join("\n");
 }

@@ -144,6 +144,21 @@ describe("workflow", () => {
     expect(got.status).toBe("cancelled");
     expect(got.totals).toMatchObject({ customerBalance: 0, tailorPayable: 0, customerCharge: 50_000, tailorFee: 0 });
   });
+
+  it("cancellation by agreement: refund part of the advance and pay the tailor for work done, in one step", async () => {
+    const { t, a, o, tailor } = await bookedOrder();
+    await t.mutation(api.stitching.assign, { ...a, id: o.id, tailorId: tailor.id, feePaisa: 120_000, date: today });
+    await t.mutation(api.stitching.addPayment, { ...a, id: o.id, idempotencyKey: key(), direction: "customer_receipt", amountPaisa: 50_000, businessDate: today, method: "cash" });
+    const c = { ...a, id: o.id, reason: "Customer cancelled", fabricReturned: true, method: "cash" as const, date: today };
+    await expect(t.mutation(api.stitching.cancel, { ...c, customerRefundPaisa: 60_000 })).rejects.toThrow(/only paid/);
+    await expect(t.mutation(api.stitching.cancel, { ...c, tailorPayPaisa: 130_000 })).rejects.toThrow(/only owed/);
+    await t.mutation(api.stitching.cancel, { ...c, customerRefundPaisa: 20_000, tailorPayPaisa: 40_000 });
+    const got = await t.query(api.stitching.get, { ...a, id: o.id });
+    expect(got.status).toBe("cancelled");
+    // We keep 30,000 of the 50,000 advance; tailor gets 40,000 of the 120,000 fee; nothing left open.
+    expect(got.totals).toMatchObject({ customerReceived: 30_000, customerCharge: 30_000, customerBalance: 0, tailorFee: 40_000, tailorPaid: 40_000, tailorPayable: 0, expectedMargin: -10_000 });
+    await expect(t.mutation(api.stitching.cancel, c)).rejects.toThrow(); // can't cancel (or pay) twice
+  });
 });
 
 describe("access (SRS §13)", () => {

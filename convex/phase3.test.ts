@@ -68,7 +68,7 @@ describe("SRS scenario 3: transfer 10 m from A to B", () => {
 describe("partial receipt and discrepancy", () => {
   it("unreceived meters stay in transit until an admin returns or writes them off", async () => {
     const w = await world();
-    const { t, a, b, admin, A, meters } = w;
+    const { t, a, b, admin, meters } = w;
     const trf = await send(w, 10_000);
     const lineId = (await t.query(api.transfers.get, { ...b, id: trf.id })).lines[0]._id;
     const st = await t.mutation(api.transfers.receive, { ...b, id: trf.id, idempotencyKey: key(), date: today, lines: [{ lineId, mm: 6_000 }], discrepancyNote: "4 m damaged" });
@@ -76,10 +76,12 @@ describe("partial receipt and discrepancy", () => {
     expect((await t.query(api.transfers.transit, a)).outgoingMm).toBe(4_000);
     expect((await t.query(api.transfers.transit, b)).incomingMm).toBe(4_000);
 
-    await expect(t.mutation(api.transfers.resolve, { ...a, id: trf.id, lineId, action: "return", mm: 1_000, date: today, reason: "x" })).rejects.toThrow(/FORBIDDEN/);
-    await t.mutation(api.transfers.resolve, { ...admin(A), id: trf.id, lineId, action: "return", mm: 3_000, date: today, reason: "Undamaged part sent back" });
+    // Operators of either outlet can settle (client decision); amounts still can't exceed what's outstanding.
+    await expect(t.mutation(api.transfers.resolve, { ...a, id: trf.id, lineId, action: "return", mm: 5_000, date: today, reason: "x" })).rejects.toThrow();
+    await expect(t.mutation(api.transfers.resolve, { ...a, id: trf.id, lineId, action: "return", mm: 1_000, date: today, reason: "" })).rejects.toThrow();
+    await t.mutation(api.transfers.resolve, { ...a, id: trf.id, lineId, action: "return", mm: 3_000, date: today, reason: "Undamaged part sent back" });
     expect(await meters(a)).toBe(23_000);
-    expect(await t.mutation(api.transfers.resolve, { ...admin(A), id: trf.id, lineId, action: "write_off", mm: 1_000, date: today, reason: "Damaged in transit" })).toBe("completed");
+    expect(await t.mutation(api.transfers.resolve, { ...b, id: trf.id, lineId, action: "write_off", mm: 1_000, date: today, reason: "Damaged in transit" })).toBe("completed");
     expect((await t.query(api.transfers.transit, admin(null))).totalMm).toBe(0);
     expect(await meters(b)).toBe(11_000);
   });

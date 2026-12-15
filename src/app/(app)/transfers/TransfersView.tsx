@@ -72,7 +72,7 @@ export function TransfersView() {
 }
 
 function TransferDetail({ id, onClose }: { id: Id<"transfers">; onClose: () => void }) {
-  const { args, outlet, isAdmin, canWrite } = useScope();
+  const { args, outlet, canWrite } = useScope();
   const t = useQuery(api.transfers.get, { ...args, id });
   const dispatch = useMutation(api.transfers.dispatch);
   const cancelDraft = useMutation(api.transfers.cancelDraft);
@@ -99,7 +99,7 @@ function TransferDetail({ id, onClose }: { id: Id<"transfers">; onClose: () => v
             {isSource && t.status === "draft" && <Button size="sm" onClick={() => act(() => dispatch({ ...args, id, date: businessDate() }))}>Dispatch today</Button>}
             {isSource && t.status === "draft" && <Button size="sm" variant="danger" onClick={() => act(() => cancelDraft({ ...args, id }))}>Cancel draft</Button>}
             {isDest && open && <Button size="sm" onClick={() => setMode("receive")}>Receive</Button>}
-            {isAdmin && open && <Button size="sm" variant="secondary" onClick={() => setMode("resolve")}>Resolve outstanding…</Button>}
+            {(isSource || isDest) && open && <Button size="sm" variant="secondary" onClick={() => setMode("resolve")}>Resolve outstanding…</Button>}
           </div>
         )}
         {error && <div style={{ marginBottom: 12 }}><Alert tone="bad">{error}</Alert></div>}
