@@ -1,8 +1,8 @@
-import { ComingSoon } from "@/components/shell/ComingSoon";
+import { ReportsView } from "./ReportsView";
 
 // Gated client-side by AuthGate/ScopeProvider, so not prerendered for instant navigation.
 export const instant = false;
 
 export default function Page() {
-  return <ComingSoon href="/reports" />;
+  return <ReportsView />;
 }

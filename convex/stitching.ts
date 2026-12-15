@@ -11,7 +11,7 @@ import { paymentDirection, paymentMethod, stitchStatus } from "./schema";
 
 type Order = Doc<"stitchingOrders">;
 type Status = Order["status"];
-const OPEN: Status[] = ["booked", "assigned", "with_tailor", "ready"];
+export const OPEN: Status[] = ["booked", "assigned", "with_tailor", "ready"];
 
 // ---------- helpers ----------
 
@@ -38,7 +38,7 @@ const signed = (p: Doc<"stitchingPayments">) =>
   p.direction === "customer_receipt" || p.direction === "tailor_payout" ? p.amountPaisa : -p.amountPaisa;
 
 /** Money position of an order. */
-async function balances(ctx: QueryCtx, order: Order) {
+export async function balances(ctx: QueryCtx, order: Order) {
   const payments = await ctx.db.query("stitchingPayments").withIndex("by_order", (q) => q.eq("orderId", order._id)).collect();
   const assignments = await ctx.db.query("stitchingAssignments").withIndex("by_order", (q) => q.eq("orderId", order._id)).collect();
   const customerReceived = payments.filter((p) => p.direction.startsWith("customer")).reduce((s, p) => s + signed(p), 0);

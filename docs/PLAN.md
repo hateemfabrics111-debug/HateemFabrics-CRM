@@ -48,7 +48,7 @@ Indexes: `by_outlet_date`, `by_outlet_article`, `by_code`, `by_idempotency`, `by
 | **2. Inventory** ✅ | Purchases (multi-line, atomic), lots + ledger, stock screen, sales (lot/piece, COGS), cut-piece conversion, reversals (admin) | Scenario 2 (50/47/3, sell 4 fails), concurrent-sale test |
 | **2b. Stitching** ✅ | Tailors (shared, dup check, workload), stitching orders (fabric from our sale *or* customer's own), assignment/reassignment, status workflow, custody events, customer + tailor payments, overdue flags, customer slip + tailor work slip | §6 acceptance |
 | **3. Multi-outlet** ✅ | Transfers draft→dispatch→receive/partial→discrepancy resolution, child lots, transit location, consolidated queries | Scenario 3 |
-| **4. Bulk & reports** | Templates download, upload→validate→preview→commit, import history; dashboard (incl. stitching KPIs); sales/purchase/stock PDFs + stitching PDFs (order list, delivery schedule, tailor settlement) | Scenarios 4 & 5 |
+| **4. Bulk & reports** ✅ | Templates download, upload→validate→preview→commit, import history; dashboard (incl. stitching KPIs); sales/purchase/stock PDFs + stitching PDFs (order list, delivery schedule, tailor settlement) | Scenarios 4 & 5 |
 | **5. Release** | Permission + concurrency test suite, backup/restore drill, opening-stock import, UAT, prod deploy (Vercel + Convex prod), training | Client sign-off |
 
 ## 4a. Phase 2 notes
@@ -116,3 +116,10 @@ Indexes: `by_outlet_status`, `by_outlet_promisedDate`, `by_tailor_status`, `by_s
 - Dispatch debits the source lot/piece (`transfer_out`); receipt creates a child lot (`parentLotId`, `transferLineId`) carrying supplier + prorated cost; a cut piece arrives as a cut piece. Outstanding = sent − received − returned − written off; status settles to in_transit / discrepancy / completed / cancelled.
 - In-transit meters belong to no outlet; All Outlets counts them once (scenario 3: company total unchanged). Drafts are hidden from the destination.
 - UI: `/transfers` (list, detail, receive, resolve), `/transfers/new` (shared `SourceSelect`), stock page shows in-transit.
+
+## §8 Phase 4 built notes (import, dashboard, reports)
+- **Import** (`convex/imports.ts`, `/imports`, `src/lib/excel.ts`): SheetJS parses in the browser (xlsx/csv only, ≤5 MB, rejects formulas and macros, SHA-256 fingerprint); the server re-validates every row. `preview` = dry run listing every problem; `commit` re-plans and posts everything in **one mutation**, so any bad row means nothing is imported. Max **1,500 rows** per file (Convex 16k writes/txn): larger files are split by the user. Same file twice is blocked unless confirmed. Purchases group by date+supplier+invoice; sales group by date+reference and take meters **FIFO from regular rolls** (cut pieces only via the Sales screen), amount split pro rata. Posting reuses `postPurchase`/`postSale`; records carry `importBatchId`.
+- **Reports** (`convex/reports.ts`, `/reports`): sales (+by article, margin), purchases (+by supplier), stock by article, stitching orders, delivery schedule, tailor settlement. One `ReportSpec` (`src/lib/reportSpec.ts`) renders on screen and as PDF (`src/lib/pdf.tsx`, react-pdf in the browser, lazy-loaded). Reversed records listed, not totalled. Over 4,000 records → asks for a shorter range.
+- **Dashboard** (`reports.dashboard`): today/MTD sales, margin, MTD purchases, stock + value, transit, 14-day sales bars, stitching counts and money.
+- PDFs render in the browser instead of a Next route handler: the session token lives in localStorage, and the data is already scoped by the same queries.
+- Confirm with client: import volumes above 1,500 rows; FIFO for imported sales.

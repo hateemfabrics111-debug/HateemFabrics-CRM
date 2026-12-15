@@ -11,6 +11,7 @@
 import type * as articles from "../articles.js";
 import type * as auth from "../auth.js";
 import type * as health from "../health.js";
+import type * as imports from "../imports.js";
 import type * as lib_audit from "../lib/audit.js";
 import type * as lib_counters from "../lib/counters.js";
 import type * as lib_ledger from "../lib/ledger.js";
@@ -21,6 +22,7 @@ import type * as lib_session from "../lib/session.js";
 import type * as lib_text from "../lib/text.js";
 import type * as outlets from "../outlets.js";
 import type * as purchases from "../purchases.js";
+import type * as reports from "../reports.js";
 import type * as sales from "../sales.js";
 import type * as stitching from "../stitching.js";
 import type * as stock from "../stock.js";
@@ -39,6 +41,7 @@ declare const fullApi: ApiFromModules<{
   articles: typeof articles;
   auth: typeof auth;
   health: typeof health;
+  imports: typeof imports;
   "lib/audit": typeof lib_audit;
   "lib/counters": typeof lib_counters;
   "lib/ledger": typeof lib_ledger;
@@ -49,6 +52,7 @@ declare const fullApi: ApiFromModules<{
   "lib/text": typeof lib_text;
   outlets: typeof outlets;
   purchases: typeof purchases;
+  reports: typeof reports;
   sales: typeof sales;
   stitching: typeof stitching;
   stock: typeof stock;

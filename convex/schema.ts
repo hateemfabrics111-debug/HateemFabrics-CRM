@@ -109,6 +109,24 @@ export default defineSchema({
   }).index("by_entity", ["entity", "entityId"]),
 
   // ---- Phase 2: inventory. Meters = integer mm, money = integer paisa. ----
+  importBatches: defineTable({
+    outletId: v.id("outlets"),
+    code: v.string(), // IMP-0001
+    kind: v.union(v.literal("purchases"), v.literal("sales")),
+    fileName: v.string(),
+    fileHash: v.string(), // SHA-256 hex of the uploaded file
+    rowCount: v.number(),
+    recordCount: v.number(), // purchases or sales created
+    totalMm: v.number(),
+    totalPaisa: v.number(),
+    recordCodes: v.array(v.string()),
+    createdBy: v.id("users"),
+    idempotencyKey: v.string(),
+  })
+    .index("by_outlet", ["outletId"])
+    .index("by_hash", ["fileHash"])
+    .index("by_idempotency", ["idempotencyKey"]),
+
   purchases: defineTable({
     outletId: v.id("outlets"),
     code: v.string(), // PUR-000001
@@ -123,6 +141,7 @@ export default defineSchema({
     lineCount: v.number(),
     createdBy: v.id("users"),
     idempotencyKey: v.string(),
+    importBatchId: v.optional(v.id("importBatches")),
     reversal: v.optional(v.object({ by: v.id("users"), at: v.number(), reason: v.string() })),
   })
     .index("by_outlet_date", ["outletId", "businessDate"])
@@ -208,6 +227,7 @@ export default defineSchema({
     lineCount: v.number(),
     createdBy: v.id("users"),
     idempotencyKey: v.string(),
+    importBatchId: v.optional(v.id("importBatches")),
     reversal: v.optional(v.object({ by: v.id("users"), at: v.number(), reason: v.string() })),
   })
     .index("by_outlet_date", ["outletId", "businessDate"])
