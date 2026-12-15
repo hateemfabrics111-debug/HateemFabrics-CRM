@@ -1,8 +1,13 @@
-import { ComingSoon } from "@/components/shell/ComingSoon";
+import { Suspense } from "react";
+import { StitchingView } from "./StitchingView";
 
 // Gated client-side by AuthGate/ScopeProvider, so not prerendered for instant navigation.
 export const instant = false;
 
 export default function Page() {
-  return <ComingSoon href="/stitching" />;
+  return (
+    <Suspense>
+      <StitchingView />
+    </Suspense>
+  );
 }

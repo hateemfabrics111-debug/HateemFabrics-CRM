@@ -159,6 +159,11 @@ export const reverse = mutation({
     const s = await ctx.db.get(args.id);
     if (!s || s.outletId !== scope.outlet!._id) throw new ConvexError("NOT_FOUND");
     if (s.status === "reversed") throw new ConvexError("This sale is already reversed.");
+    const stitching = (await ctx.db.query("stitchingAllocations").withIndex("by_sale", (q) => q.eq("saleId", s._id)).collect()).filter((a) => !a.released);
+    if (stitching.length) {
+      const order = await ctx.db.get(stitching[0].orderId);
+      throw new ConvexError(`Can't reverse: fabric from this sale is on stitching order ${order?.code ?? "?"}. Cancel that order first.`);
+    }
 
     const lines = await ctx.db.query("saleLines").withIndex("by_sale", (q) => q.eq("saleId", s._id)).collect();
     for (const l of lines) {

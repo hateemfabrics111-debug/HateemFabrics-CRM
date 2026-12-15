@@ -16,7 +16,7 @@ Source: SRS v1.1 (15 Dec 2026; adds stitching Modules 11–13, see §6). Stack d
 | 5 | 5,000-row import "atomic" vs Convex mutation write limits | Validate in an action. Commit in **one mutation if ≤ ~1,500 rows**. Otherwise use a staged batch (`status: committing`) with an all-or-nothing visibility flag. Confirm real volumes with the client. |
 | 6 | Admin MFA, password reset | **Decided:** per-person 6-digit PINs in Convex env `AUTH_PINS`; 12 h sessions; lockout after 5 failures per device / 30 overall per 15 min. No MFA. Adding/removing people or resetting a PIN = edit the env var (no code change). |
 | 7 | Backups / restore tests | Convex Pro scheduled backups + `npx convex export` cron; restore drill in Phase 5. |
-| 8 | Business dates | Store `businessDate` as `"YYYY-MM-DD"` (Asia/Karachi); timestamps in UTC ms. |
+| 8 | Business dates (backdating allowed, confirmed 15 Dec 2026) | Store `businessDate` as `"YYYY-MM-DD"` (Asia/Karachi); timestamps in UTC ms. |
 | 9 | Opening balances | `purchaseType: "opening"` excluded from purchase reports. |
 | 10 | Reserved meters mentioned but undefined | Out of v1 unless client defines reservations. |
 | 11 | Discrepancy/return flow | Admin resolution: `returnToSource` or `writeOff` (with reason) — confirm policy. |
@@ -46,7 +46,7 @@ Indexes: `by_outlet_date`, `by_outlet_article`, `by_code`, `by_idempotency`, `by
 | **0. Setup** ✅ | Convex project, theme, app shell + nav, shared UI kit (Table, Form, Dialog, Money/Meters formatters), Vitest + `convex-test` | Shell renders, CI lint/test green |
 | **1. Foundation** ✅ | Auth, roles, outlets CRUD, user↔outlet, outlet switcher + View All, `requireScope`, suppliers (dup check), articles, audit log | SRS scenario 1 passes |
 | **2. Inventory** ✅ | Purchases (multi-line, atomic), lots + ledger, stock screen, sales (lot/piece, COGS), cut-piece conversion, reversals (admin) | Scenario 2 (50/47/3, sell 4 fails), concurrent-sale test |
-| **2b. Stitching** | Tailors (shared, dup check, workload), stitching orders (fabric from our sale *or* customer's own), assignment/reassignment, status workflow, custody events, customer + tailor payments, overdue flags, customer slip + tailor work slip | §6 acceptance |
+| **2b. Stitching** ✅ | Tailors (shared, dup check, workload), stitching orders (fabric from our sale *or* customer's own), assignment/reassignment, status workflow, custody events, customer + tailor payments, overdue flags, customer slip + tailor work slip | §6 acceptance |
 | **3. Multi-outlet** | Transfers draft→dispatch→receive/partial→discrepancy resolution, child lots, transit location, consolidated queries | Scenario 3 |
 | **4. Bulk & reports** | Templates download, upload→validate→preview→commit, import history; dashboard (incl. stitching KPIs); sales/purchase/stock PDFs + stitching PDFs (order list, delivery schedule, tailor settlement) | Scenarios 4 & 5 |
 | **5. Release** | Permission + concurrency test suite, backup/restore drill, opening-stock import, UAT, prod deploy (Vercel + Convex prod), training | Client sign-off |
@@ -54,7 +54,7 @@ Indexes: `by_outlet_date`, `by_outlet_article`, `by_code`, `by_idempotency`, `by
 ## 4a. Phase 2 notes
 - Cost of goods = remaining cost × sold mm ÷ remaining mm (half-up, BigInt); the last sale from a roll/piece takes the exact remainder, so no paisa drift.
 - Reversals (admin, outlet selected, reason required): sale → meters + cost back on the roll/piece; purchase → only if no roll was sold/cut/moved. Cut conversions can't be reversed yet.
-- Backdating: any past date allowed, future rejected (policy still to confirm).
+- Backdating: **confirmed allowed** (any past date); future dates rejected.
 - Not yet: supplier/article detail-history pages, opening-stock import, aggregated-by-article stock view (filter by search instead), paging beyond 300–500 rows.
 
 ## 5. Routes
@@ -97,6 +97,12 @@ Indexes: `by_outlet_status`, `by_outlet_promisedDate`, `by_tailor_status`, `by_s
 - **Tailors:** search/add/edit (admin edits/deactivates), profile with active orders, workload and payable summary.
 - **Stitching orders:** list with filters (tailor, status, source type, booking/delivery dates, overdue); Add Order (choose source: pick sale line(s) + meters, or describe own fabric; garments + measurements; charges; promised date; optional tailor); order detail with status timeline, assignment history, payments, balances; print **customer slip** (no tailor fee) and **tailor work slip** (no customer charge).
 - **Dashboard (Phase 4):** booked / in progress / ready / due today / overdue / delivered counts; customer charges, tailor fees, expected margin, receivables, payables.
+
+### Built (Phase 2b)
+- Cancel = financial resolution: customer charge → amount paid (refund first if needed); each tailor fee → amount paid. Allocations released; fabric sale untouched. Sale reversal is blocked while fabric is allocated to an open order.
+- Reassign: previous tailor's final fee must equal what they were paid (pay or lower it first); fabric-returned confirmation + reason; old assignment kept as closed.
+- Measurements are free-form "Name: value" lines per garment (templates still to confirm). Customer slip omits tailor fee; tailor slip omits customer charge (browser print).
+- Not yet: stitching PDFs and dashboard KPIs (Phase 4), tailor profile page (list shows workload + payable).
 
 ### Acceptance (SRS §13 + worked example)
 1. Tailor registered at Outlet A is selectable at B; operator A can't read B's orders; admin All-Outlets totals = sum of outlet subtotals.

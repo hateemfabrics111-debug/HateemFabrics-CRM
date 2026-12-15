@@ -95,12 +95,13 @@ export function Badge({ tone = "neutral", children }: { tone?: Tone; children: R
   return <span className={cx(s.badge, s[tone])}>{children}</span>;
 }
 
-export function Dialog({ open, onClose, title, children, footer }: {
+export function Dialog({ open, onClose, title, children, footer, wide }: {
   open: boolean;
   onClose: () => void;
-  title: string;
+  title: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -110,7 +111,7 @@ export function Dialog({ open, onClose, title, children, footer }: {
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} className={s.dialog} onClose={onClose}>
+    <dialog ref={ref} className={cx(s.dialog, wide && s.wide)} onClose={onClose}>
       <div className={s.dialogHead}><h2>{title}</h2></div>
       <div className={s.dialogBody}>{children}</div>
       {footer && <div className={s.dialogFoot}>{footer}</div>}

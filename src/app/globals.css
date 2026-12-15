@@ -66,3 +66,11 @@ a { color: inherit; text-decoration: none; }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 13px; }
 :focus-visible { outline: none; box-shadow: var(--hf-ring); }
 ::selection { background: var(--hf-primary-soft); }
+
+/* Printing: only #print-root (slips) is printed. */
+#print-root { display: none; }
+@media print {
+  body > *:not(#print-root) { display: none !important; }
+  #print-root { display: block; color: #000; font: 12px/1.4 var(--font-body); }
+  @page { margin: 12mm; }
+}

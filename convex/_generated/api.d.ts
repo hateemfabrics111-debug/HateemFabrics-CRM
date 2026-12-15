@@ -22,8 +22,10 @@ import type * as lib_text from "../lib/text.js";
 import type * as outlets from "../outlets.js";
 import type * as purchases from "../purchases.js";
 import type * as sales from "../sales.js";
+import type * as stitching from "../stitching.js";
 import type * as stock from "../stock.js";
 import type * as suppliers from "../suppliers.js";
+import type * as tailors from "../tailors.js";
 import type * as users from "../users.js";
 
 import type {
@@ -47,8 +49,10 @@ declare const fullApi: ApiFromModules<{
   outlets: typeof outlets;
   purchases: typeof purchases;
   sales: typeof sales;
+  stitching: typeof stitching;
   stock: typeof stock;
   suppliers: typeof suppliers;
+  tailors: typeof tailors;
   users: typeof users;
 }>;
 

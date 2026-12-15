@@ -6,6 +6,22 @@ export const status = v.union(v.literal("active"), v.literal("inactive"));
 export const postStatus = v.union(v.literal("posted"), v.literal("reversed"));
 export const lotStatus = v.union(v.literal("active"), v.literal("depleted"), v.literal("reversed"));
 export const sourceKind = v.union(v.literal("lot"), v.literal("piece"));
+export const stitchStatus = v.union(
+  v.literal("booked"),
+  v.literal("assigned"),
+  v.literal("with_tailor"),
+  v.literal("ready"),
+  v.literal("delivered"),
+  v.literal("cancelled"),
+);
+export const paymentDirection = v.union(
+  v.literal("customer_receipt"),
+  v.literal("customer_refund"),
+  v.literal("tailor_payout"),
+  v.literal("tailor_payout_reversal"),
+);
+export const paymentMethod = v.union(v.literal("cash"), v.literal("bank"), v.literal("other"));
+
 export const movementType = v.union(
   v.literal("purchase"),
   v.literal("purchase_reversal"),
@@ -219,6 +235,121 @@ export default defineSchema({
   })
     .index("by_lot", ["lotId"])
     .index("by_outlet_date", ["outletId", "businessDate"]),
+
+  // ---- Phase 2b: stitching (PLAN §6). Never touches stock. ----
+  tailors: defineTable({
+    code: v.string(), // TLR-0001
+    name: v.string(),
+    normalizedName: v.string(),
+    phone: v.string(),
+    phoneDigits: v.optional(v.string()),
+    address: v.optional(v.string()),
+    specialty: v.optional(v.string()),
+    defaultRatePaisa: v.optional(v.number()),
+    notes: v.optional(v.string()),
+    status,
+    createdBy: v.id("users"),
+    createdByOutletId: v.optional(v.id("outlets")),
+    searchText: v.string(),
+  })
+    .index("by_code", ["code"])
+    .index("by_normalizedName", ["normalizedName"])
+    .index("by_phoneDigits", ["phoneDigits"])
+    .searchIndex("search", { searchField: "searchText", filterFields: ["status"] }),
+
+  stitchingOrders: defineTable({
+    outletId: v.id("outlets"),
+    code: v.string(), // STC-000001
+    bookingDate: v.string(),
+    customerName: v.string(),
+    customerPhone: v.string(),
+    customerPhoneDigits: v.optional(v.string()),
+    sourceType: v.union(v.literal("our_sale"), v.literal("own_fabric")),
+    ownFabric: v.optional(v.object({
+      description: v.string(),
+      mm: v.optional(v.number()),
+      pieces: v.optional(v.number()),
+      condition: v.optional(v.string()),
+    })),
+    promisedDate: v.string(),
+    tailorReturnTarget: v.optional(v.string()),
+    status: stitchStatus,
+    customerChargePaisa: v.number(),
+    currentAssignmentId: v.optional(v.id("stitchingAssignments")),
+    deliveredDate: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    createdBy: v.id("users"),
+    idempotencyKey: v.string(),
+  })
+    .index("by_outlet_status", ["outletId", "status"])
+    .index("by_outlet_booking", ["outletId", "bookingDate"])
+    .index("by_booking", ["bookingDate"])
+    .index("by_outlet_phone", ["outletId", "customerPhoneDigits"])
+    .index("by_idempotency", ["idempotencyKey"]),
+
+  stitchingItems: defineTable({
+    orderId: v.id("stitchingOrders"),
+    garmentType: v.string(),
+    qty: v.number(),
+    measurements: v.array(v.object({ name: v.string(), value: v.string() })),
+    design: v.optional(v.string()),
+    instructions: v.optional(v.string()),
+  }).index("by_order", ["orderId"]),
+
+  /** Meters of a posted sale line given to a stitching order. Released on cancel. */
+  stitchingAllocations: defineTable({
+    orderId: v.id("stitchingOrders"),
+    outletId: v.id("outlets"),
+    saleId: v.id("sales"),
+    saleLineId: v.id("saleLines"),
+    mm: v.number(),
+    released: v.boolean(),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_saleLine", ["saleLineId"])
+    .index("by_sale", ["saleId"]),
+
+  stitchingAssignments: defineTable({
+    orderId: v.id("stitchingOrders"),
+    outletId: v.id("outlets"),
+    tailorId: v.id("tailors"),
+    feePaisa: v.number(),
+    assignedDate: v.string(),
+    handover: v.optional(v.object({ date: v.string(), qty: v.number(), condition: v.optional(v.string()) })),
+    returned: v.optional(v.object({ date: v.string(), qty: v.number(), quality: v.optional(v.string()) })),
+    status: v.union(v.literal("active"), v.literal("closed")),
+    closeReason: v.optional(v.string()),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_tailor_status", ["tailorId", "status"])
+    .index("by_tailor", ["tailorId"]),
+
+  stitchingEvents: defineTable({
+    orderId: v.id("stitchingOrders"),
+    type: v.string(), // booked, assigned, reassigned, handover, ready, delivered, rework, cancelled, charges, dates, payment
+    fromStatus: v.optional(stitchStatus),
+    toStatus: v.optional(stitchStatus),
+    note: v.optional(v.string()),
+    actorId: v.id("users"),
+  }).index("by_order", ["orderId"]),
+
+  stitchingPayments: defineTable({
+    orderId: v.id("stitchingOrders"),
+    outletId: v.id("outlets"),
+    direction: paymentDirection,
+    assignmentId: v.optional(v.id("stitchingAssignments")), // tailor payments
+    tailorId: v.optional(v.id("tailors")),
+    amountPaisa: v.number(),
+    businessDate: v.string(),
+    method: paymentMethod,
+    reference: v.optional(v.string()),
+    actorId: v.id("users"),
+    idempotencyKey: v.string(),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_assignment", ["assignmentId"])
+    .index("by_outlet_date", ["outletId", "businessDate"])
+    .index("by_idempotency", ["idempotencyKey"]),
 
   counters: defineTable({ name: v.string(), value: v.number() }).index("by_name", ["name"]),
 

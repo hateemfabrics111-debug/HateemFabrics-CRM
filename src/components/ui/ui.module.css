@@ -128,3 +128,6 @@ select.input {
 .lines th { white-space: nowrap; text-align: left; font-size: 12px; font-weight: 500; color: var(--hf-text-muted); padding: 0 6px; }
 .lines td { padding: 0 6px; vertical-align: top; }
 .lines td:first-child, .lines th:first-child { padding-left: 0; }
+
+.wide { width: min(960px, calc(100vw - 32px)); }
+.wide .dialogBody { max-height: calc(100vh - 200px); overflow-y: auto; }
