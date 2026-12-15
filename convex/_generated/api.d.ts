@@ -26,6 +26,7 @@ import type * as stitching from "../stitching.js";
 import type * as stock from "../stock.js";
 import type * as suppliers from "../suppliers.js";
 import type * as tailors from "../tailors.js";
+import type * as transfers from "../transfers.js";
 import type * as users from "../users.js";
 
 import type {
@@ -53,6 +54,7 @@ declare const fullApi: ApiFromModules<{
   stock: typeof stock;
   suppliers: typeof suppliers;
   tailors: typeof tailors;
+  transfers: typeof transfers;
   users: typeof users;
 }>;
 

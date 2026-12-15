@@ -13,6 +13,7 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 const MOVE_LABEL: Record<string, string> = {
   purchase: "Purchase", purchase_reversal: "Purchase reversed", sale: "Sale", sale_reversal: "Sale reversed",
   cut_out: "To cut piece", cut_in: "Cut piece created",
+  transfer_out: "Transferred out", transfer_in: "Transferred in", transfer_return: "Transfer returned", transfer_writeoff: "Lost in transit",
 };
 
 export function StockView() {
@@ -20,6 +21,7 @@ export function StockView() {
   const [includeEmpty, setIncludeEmpty] = useState(false);
   const [search, setSearch] = useState("");
   const rows = useQuery(api.stock.lots, { ...args, includeEmpty });
+  const transit = useQuery(api.transfers.transit, args);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [cutting, setCutting] = useState<NonNullable<typeof rows>[number] | null>(null);
 
@@ -36,6 +38,9 @@ export function StockView() {
         { label: "Cut pieces", value: `${formatMeters(t.cut)} m` },
         { label: "Stock value (cost)", value: formatPkr(t.cost) },
         { label: "Rolls", value: shown?.length ?? "—" },
+        isAll
+          ? { label: "In transit (company)", value: `${formatMeters(transit?.totalMm ?? 0)} m`, hint: formatPkr(transit?.totalCostPaisa ?? 0) }
+          : { label: "Incoming in transit", value: `${formatMeters(transit?.incomingMm ?? 0)} m`, hint: `Outgoing: ${formatMeters(transit?.outgoingMm ?? 0)} m` },
       ]} />
       <Toolbar>
         <input className={inputClass()} placeholder="Search article, supplier, roll…" value={search} onChange={(e) => setSearch(e.target.value)} />

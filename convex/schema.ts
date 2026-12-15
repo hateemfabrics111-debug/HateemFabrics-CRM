@@ -29,6 +29,16 @@ export const movementType = v.union(
   v.literal("sale_reversal"),
   v.literal("cut_out"),
   v.literal("cut_in"),
+  v.literal("transfer_out"),
+  v.literal("transfer_in"),
+  v.literal("transfer_return"),
+);
+export const transferStatus = v.union(
+  v.literal("draft"),
+  v.literal("in_transit"),
+  v.literal("discrepancy"),
+  v.literal("completed"),
+  v.literal("cancelled"),
 );
 
 // Tables are added per phase; see docs/PLAN.md §3.
@@ -137,7 +147,8 @@ export default defineSchema({
     articleId: v.id("articles"),
     supplierId: v.id("suppliers"),
     purchaseLineId: v.optional(v.id("purchaseLines")),
-    parentLotId: v.optional(v.id("stockLots")), // transfers (phase 3)
+    parentLotId: v.optional(v.id("stockLots")), // set on transfer child lots
+    transferLineId: v.optional(v.id("transferLines")),
     receivedDate: v.string(),
     receivedMm: v.number(),
     receivedCostPaisa: v.number(),
@@ -167,8 +178,10 @@ export default defineSchema({
   cutPieces: defineTable({
     outletId: v.id("outlets"),
     code: v.string(), // CP-0001
-    conversionId: v.id("cutConversions"),
-    lotId: v.id("stockLots"), // original roll
+    conversionId: v.optional(v.id("cutConversions")), // unset for pieces received by transfer
+    parentPieceId: v.optional(v.id("cutPieces")),
+    transferLineId: v.optional(v.id("transferLines")),
+    lotId: v.id("stockLots"), // original roll (or its child lot at this outlet)
     articleId: v.id("articles"),
     supplierId: v.id("suppliers"),
     conversionDate: v.string(),
@@ -235,6 +248,59 @@ export default defineSchema({
   })
     .index("by_lot", ["lotId"])
     .index("by_outlet_date", ["outletId", "businessDate"]),
+
+  // ---- Phase 3: transfers between outlets ----
+  transfers: defineTable({
+    code: v.string(), // TRF-00001
+    sourceOutletId: v.id("outlets"),
+    destOutletId: v.id("outlets"),
+    status: transferStatus,
+    dispatchDate: v.optional(v.string()),
+    lastReceiptDate: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    totalMm: v.number(),
+    outstandingMm: v.number(),
+    createdBy: v.id("users"),
+    dispatchedBy: v.optional(v.id("users")),
+    idempotencyKey: v.string(),
+  })
+    .index("by_source_status", ["sourceOutletId", "status"])
+    .index("by_dest_status", ["destOutletId", "status"])
+    .index("by_status", ["status"])
+    .index("by_idempotency", ["idempotencyKey"]),
+
+  /** mm = dispatched; outstanding = mm - receivedMm - returnedMm - writtenOffMm (same for cost). */
+  transferLines: defineTable({
+    transferId: v.id("transfers"),
+    sourceKind,
+    sourceLotId: v.id("stockLots"),
+    sourcePieceId: v.optional(v.id("cutPieces")),
+    articleId: v.id("articles"),
+    supplierId: v.id("suppliers"),
+    mm: v.number(),
+    costPaisa: v.number(),
+    receivedMm: v.number(),
+    receivedCostPaisa: v.number(),
+    returnedMm: v.number(),
+    returnedCostPaisa: v.number(),
+    writtenOffMm: v.number(),
+    writtenOffCostPaisa: v.number(),
+    destLotId: v.optional(v.id("stockLots")),
+    destPieceId: v.optional(v.id("cutPieces")),
+  }).index("by_transfer", ["transferId"]),
+
+  transferEvents: defineTable({
+    transferId: v.id("transfers"),
+    type: v.string(), // created, dispatched, received, discrepancy, returned, written_off, cancelled
+    businessDate: v.optional(v.string()),
+    note: v.optional(v.string()),
+    mm: v.optional(v.number()),
+    actorId: v.id("users"),
+    outletId: v.optional(v.id("outlets")),
+    idempotencyKey: v.optional(v.string()),
+  })
+    .index("by_transfer", ["transferId"])
+    .index("by_idempotency", ["idempotencyKey"]),
 
   // ---- Phase 2b: stitching (PLAN §6). Never touches stock. ----
   tailors: defineTable({

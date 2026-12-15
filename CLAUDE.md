@@ -19,6 +19,7 @@ Per-person 6-digit PINs in Convex env `AUTH_PINS` (JSON, format in `convex/lib/p
 - Posting mutations take an `idempotencyKey` (client: `useIdempotencyKey()` in `src/lib/forms.ts`). Ledger helpers (`prorate`, `addMovement`, `assertMm/Paisa/BusinessDate`, `todayKarachi`) live in `convex/lib/ledger.ts`. Entry pages wrap in `<WriteGuard>`; admin reversals use `<ReverseDialog>`.
 - Business dates = `"YYYY-MM-DD"` Asia/Karachi; timestamps = UTC ms. Backdating allowed; future dates rejected.
 - Stitching (PLAN §6): never moves stock (linked sale already did); allocations ≤ sold meters; customer charge and tailor fee separate; payments are a ledger, no overpayment. Backend: `convex/stitching.ts` (status transitions server-enforced), `convex/tailors.ts`. Printing: `<PrintOnce>` (`src/components/shell/Print.tsx`) renders into `#print-root`.
+- Transfers (`convex/transfers.ts`, PLAN §7): stock leaves on dispatch, arrives as a child lot on receipt; leftovers resolved by admin (return/write-off). Roll/piece picker: `@/components/stock/SourceSelect`.
 - Out of scope: customer master/loyalty, general invoicing, supplier payables, tax, e-commerce. Only basic customer details on stitching orders.
 
 ## UI

@@ -47,7 +47,7 @@ Indexes: `by_outlet_date`, `by_outlet_article`, `by_code`, `by_idempotency`, `by
 | **1. Foundation** ✅ | Auth, roles, outlets CRUD, user↔outlet, outlet switcher + View All, `requireScope`, suppliers (dup check), articles, audit log | SRS scenario 1 passes |
 | **2. Inventory** ✅ | Purchases (multi-line, atomic), lots + ledger, stock screen, sales (lot/piece, COGS), cut-piece conversion, reversals (admin) | Scenario 2 (50/47/3, sell 4 fails), concurrent-sale test |
 | **2b. Stitching** ✅ | Tailors (shared, dup check, workload), stitching orders (fabric from our sale *or* customer's own), assignment/reassignment, status workflow, custody events, customer + tailor payments, overdue flags, customer slip + tailor work slip | §6 acceptance |
-| **3. Multi-outlet** | Transfers draft→dispatch→receive/partial→discrepancy resolution, child lots, transit location, consolidated queries | Scenario 3 |
+| **3. Multi-outlet** ✅ | Transfers draft→dispatch→receive/partial→discrepancy resolution, child lots, transit location, consolidated queries | Scenario 3 |
 | **4. Bulk & reports** | Templates download, upload→validate→preview→commit, import history; dashboard (incl. stitching KPIs); sales/purchase/stock PDFs + stitching PDFs (order list, delivery schedule, tailor settlement) | Scenarios 4 & 5 |
 | **5. Release** | Permission + concurrency test suite, backup/restore drill, opening-stock import, UAT, prod deploy (Vercel + Convex prod), training | Client sign-off |
 
@@ -110,3 +110,9 @@ Indexes: `by_outlet_status`, `by_outlet_promisedDate`, `by_tailor_status`, `by_s
 3. Worked example: fabric sale 4,000; customer charge 2,000; tailor fee 1,200 → margin 800. Customer pays 500 → balance 1,500. Tailor paid 400 → payable 800. Fabric sale stays 4,000; revenue at delivery = 6,000.
 4. Overpayment rejected; repeated payment submit (same idempotency key) records once.
 5. Reassignment and cancellation keep custody + settlement history; status/overdue/balances match history.
+
+## §7 Phase 3 built notes (transfers)
+- `convex/transfers.ts`: create (draft, or `dispatchDate` = dispatch now), dispatch, cancelDraft, receive (partial, idempotent, optional discrepancy note), resolve (admin: return to source roll/piece or write off, reason required), list/get/destinations/transit.
+- Dispatch debits the source lot/piece (`transfer_out`); receipt creates a child lot (`parentLotId`, `transferLineId`) carrying supplier + prorated cost; a cut piece arrives as a cut piece. Outstanding = sent − received − returned − written off; status settles to in_transit / discrepancy / completed / cancelled.
+- In-transit meters belong to no outlet; All Outlets counts them once (scenario 3: company total unchanged). Drafts are hidden from the destination.
+- UI: `/transfers` (list, detail, receive, resolve), `/transfers/new` (shared `SourceSelect`), stock page shows in-transit.

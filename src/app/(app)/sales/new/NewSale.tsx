@@ -8,6 +8,7 @@ import { Alert, Button, Card, Field, FormGrid, PageHeader, inputClass, linesClas
 import { errorMessage } from "@/lib/errors";
 import { businessDate, formatMeters, formatPkr, parseMeters, parsePkr } from "@/lib/format";
 import { useIdempotencyKey } from "@/lib/forms";
+import { SourceSelect } from "@/components/stock/SourceSelect";
 import { api } from "../../../../../convex/_generated/api";
 import type { Id } from "../../../../../convex/_generated/dataModel";
 
@@ -122,26 +123,5 @@ export function NewSale() {
         </Card>
       </form>
     </>
-  );
-}
-
-function SourceSelect({ articleId, value, onChange }: { articleId: Id<"articles">; value: string; onChange: (source: string, mm: number) => void }) {
-  const { args } = useScope();
-  const src = useQuery(api.stock.sources, articleId ? { ...args, articleId } : "skip");
-  const options = [
-    ...(src?.lots ?? []).map((l) => ({ v: `lot:${l._id}`, mm: l.remainingMm, label: `${l.code} · ${l.supplierName} · ${formatMeters(l.remainingMm)} m` })),
-    ...(src?.pieces ?? []).map((p) => ({ v: `piece:${p._id}`, mm: p.remainingMm, label: `Cut ${p.code} (from ${p.lotCode}) · ${p.supplierName} · ${formatMeters(p.remainingMm)} m` })),
-  ];
-  return (
-    <select
-      className={inputClass()}
-      value={value}
-      disabled={!articleId}
-      onChange={(e) => { const o = options.find((x) => x.v === e.target.value); if (o) onChange(o.v, o.mm); }}
-      required
-    >
-      <option value="">{articleId ? "Select source…" : "Pick article first"}</option>
-      {options.map((o) => <option key={o.v} value={o.v}>{o.label}</option>)}
-    </select>
   );
 }
