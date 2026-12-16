@@ -23,7 +23,16 @@ function deviceId() {
 /** false during server render and hydration, true once React handles input. */
 const useHydrated = () => useSyncExternalStore(() => () => {}, () => true, () => false);
 
+/**
+ * Next keeps a visited page's state when you come back to it (cacheComponents), so after sign-out the old
+ * form would reappear filled in and stuck on "Opening…". Remount it whenever the session starts or ends.
+ */
 export function PinLogin() {
+  const { token } = useAuth();
+  return <PinForm key={token ? "signed-in" : "signed-out"} signedIn={!!token} />;
+}
+
+function PinForm({ signedIn }: { signedIn: boolean }) {
   const { user, setToken } = useAuth();
   const login = useAction(api.auth.login);
   const router = useRouter();
@@ -31,7 +40,7 @@ export function PinLogin() {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   // "signing" = waiting for the server; "opening" = signed in, waiting for the session to load.
-  const [phase, setPhase] = useState<"idle" | "signing" | "opening">("idle");
+  const [phase, setPhase] = useState<"idle" | "signing" | "opening">(signedIn ? "opening" : "idle");
   const inFlight = useRef(false); // state updates are async; this blocks a double submit (autofill + 6th digit)
   const input = useRef<HTMLInputElement>(null);
 
