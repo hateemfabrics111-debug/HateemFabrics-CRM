@@ -4,6 +4,7 @@ import { useAction } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { StuckNotice, useSlow } from "@/components/auth/StuckNotice";
 import { Button } from "@/components/ui";
 import { uuid } from "@/lib/forms";
 import { api } from "../../../convex/_generated/api";
@@ -94,6 +95,7 @@ function PinForm({ signedIn }: { signedIn: boolean }) {
   }
 
   const busy = phase !== "idle";
+  const stuck = useSlow(phase === "opening" && !user);
   return (
     <main className={s.page}>
       <form
@@ -127,6 +129,7 @@ function PinForm({ signedIn }: { signedIn: boolean }) {
         <Button type="submit" className={s.submit} disabled={!hydrated || busy || pin.length !== 6}>
           {phase === "signing" ? "Signing in…" : phase === "opening" ? "Opening…" : "Sign in"}
         </Button>
+        {stuck && <StuckNotice />}
         <p className={s.foot}>Forgot your PIN? Ask the administrator.</p>
       </form>
     </main>

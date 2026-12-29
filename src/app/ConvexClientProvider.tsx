@@ -11,7 +11,14 @@ if (!convexUrl) {
   );
 }
 
-const convex = new ConvexReactClient(convexUrl);
+// Optional relay (relay/worker.js on Cloudflare Workers). Some internet providers reset Chrome's connections to
+// *.convex.cloud because Cloudflare offers Encrypted Client Hello there; the relay's address has no ECH.
+// Separate variable: `npx convex deploy` overwrites NEXT_PUBLIC_CONVEX_URL during the Vercel build.
+const relayUrl = process.env.NEXT_PUBLIC_CONVEX_RELAY_URL;
+
+const convex = relayUrl
+  ? new ConvexReactClient(relayUrl, { skipConvexDeploymentUrlCheck: true })
+  : new ConvexReactClient(convexUrl);
 
 export function ConvexClientProvider({ children }: { children: ReactNode }) {
   return (

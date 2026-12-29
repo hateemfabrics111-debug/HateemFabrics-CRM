@@ -65,3 +65,17 @@ Run on the live site with test data in one outlet, then reverse it.
 | 12 | Works on the shop PC/phone browser used daily | ☐ |
 
 Signed off by: ______________________ Date: __________
+
+## 8. Convex relay (fix for "Loading…" / stuck login / saves that never arrive)
+
+Some providers reset every browser connection that uses Encrypted Client Hello (ECH). Convex is behind Cloudflare with ECH on, so Chrome's connection to `*.convex.cloud` drops at random. `relay/worker.js` runs on Cloudflare Workers (free plan; `*.workers.dev` has no ECH) and forwards everything to Convex unchanged. It is fixed to one deployment, so it is not an open proxy.
+
+1. Sign up at https://dash.cloudflare.com (free, no card) → **Workers & Pages → Create → Start with Hello World**. Name it e.g. `hateem-relay` → **Deploy**.
+2. **Edit code**: replace everything with `relay/worker.js` → **Deploy**. Note the address, e.g. `https://hateem-relay.<account>.workers.dev`.
+3. Check: open `https://<relay>/version` → shows a version string. (It already points at the production Convex; to change, add variable `CONVEX_URL` under the Worker's **Settings → Variables**.)
+4. Vercel → project → Settings → Environment Variables: `NEXT_PUBLIC_CONVEX_RELAY_URL` = `https://<relay>` (Production) → **Redeploy**.
+5. To go back to direct Convex: delete that Vercel variable and redeploy.
+
+Local test: `cd relay && npx wrangler dev --var CONVEX_URL:<dev url>`, then run the app with `NEXT_PUBLIC_CONVEX_RELAY_URL=http://localhost:8787`.
+
+Later, with a domain + Convex Pro, a Convex custom domain (DNS not on Cloudflare) replaces the relay.

@@ -1,0 +1,4 @@
+# Only for local testing (`npx wrangler dev`). In production, paste worker.js into the Cloudflare dashboard.
+name = "hateem-convex-relay"
+main = "worker.js"
+compatibility_date = "2026-12-01"

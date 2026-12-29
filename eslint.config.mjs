@@ -8,6 +8,7 @@ const eslintConfig = defineConfig([
   // Override default ignores of eslint-config-next.
   globalIgnores([
     "convex/_generated/**",
+    "relay/**", // Cloudflare Worker, deployed separately
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
