@@ -82,7 +82,7 @@ describe("permissions", () => {
     await expect(t.mutation(api.purchases.reverse, { ...a, id: pa.id, reason: "x" })).rejects.toThrow(/FORBIDDEN|admin/i);
     await expect(t.mutation(api.suppliers.update, { ...a, id: sup.id, name: "Hacked", status: "active" } as never)).rejects.toThrow(/FORBIDDEN|admin/i);
     await expect(t.mutation(api.outlets.create, { token: a.token, code: "C", name: "Outlet C" } as never)).rejects.toThrow(/FORBIDDEN|admin/i);
-    const row = { row: 2, date: today, ref: "", supplier: "SUP-0001", article: "HF-001", meters: "1", amount: "1", rollRef: "", notes: "" };
+    const row = { row: 2, date: today, ref: "", supplier: "SUP-0001", article: "HF-001", meters: "1", amount: "1", notes: "" };
     await expect(t.query(api.imports.preview, { ...a, kind: "opening", fileHash: hex("b"), rows: [row] })).rejects.toThrow(/Only an admin/);
   });
 });
@@ -100,7 +100,7 @@ describe("concurrency and retries", () => {
     const k = key();
     const [s1, s2] = await Promise.all([sell(1000, k), sell(1000, k)]);
     expect(s1.id).toBe(s2.id);
-    const row = { row: 2, date: today, ref: "", supplier: "", article: "HF-001", meters: "2", amount: "100", rollRef: "", notes: "" };
+    const row = { row: 2, date: today, ref: "", supplier: "", article: "HF-001", meters: "2", amount: "100", notes: "" };
     const ik = key();
     const commit = () => t.mutation(api.imports.commit, { ...a, kind: "sales", fileHash: hex("c"), rows: [row], idempotencyKey: ik, fileName: "s.xlsx" });
     const [i1, i2] = await Promise.all([commit(), commit()]);

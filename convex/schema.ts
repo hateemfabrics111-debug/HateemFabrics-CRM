@@ -156,7 +156,7 @@ export default defineSchema({
     mm: v.number(),
     amountPaisa: v.number(),
     lotId: v.id("stockLots"),
-    supplierRollRef: v.optional(v.string()),
+    supplierRollRef: v.optional(v.string()), // retired: no longer entered or shown; kept so older rows stay valid
   }).index("by_purchase", ["purchaseId"]),
 
   /** One incoming roll/lot. remaining* = regular (non cut-piece) stock still on hand. */

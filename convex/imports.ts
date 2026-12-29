@@ -25,7 +25,6 @@ const row = v.object({
   article: v.string(),
   meters: v.string(),
   amount: v.string(),
-  rollRef: v.string(),
   notes: v.string(),
 });
 type Row = typeof row.type;
@@ -34,7 +33,7 @@ type Issue = { row: number; message: string };
 
 type PurchaseGroup = {
   label: string; date: string; supplierId: Id<"suppliers">; invoice: string; notes: string;
-  lines: { articleId: Id<"articles">; mm: number; amountPaisa: number; supplierRollRef?: string }[];
+  lines: { articleId: Id<"articles">; mm: number; amountPaisa: number }[];
 };
 type SaleGroup = {
   label: string; date: string; ref: string; notes: string;
@@ -110,7 +109,7 @@ async function plan(ctx: QueryCtx, scope: Scope, k: Kind, rows: Row[]) {
       let g = groups.get(key);
       if (!g) groups.set(key, (g = { label: `${r.date} · ${s.code}${r.ref ? ` · ${r.ref}` : ""}`, date: r.date, supplierId: s._id, invoice: r.ref, notes: r.notes, lines: [] }));
       if (g.lines.length >= MAX_LINES) { bad(r, `Invoice ${g.label} has more than ${MAX_LINES} lines.`); continue; }
-      g.lines.push({ articleId: a._id, mm, amountPaisa: paisa, supplierRollRef: r.rollRef || undefined });
+      g.lines.push({ articleId: a._id, mm, amountPaisa: paisa });
       totalMm += mm;
       totalPaisa += paisa;
     }

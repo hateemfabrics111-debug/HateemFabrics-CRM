@@ -8,7 +8,7 @@ const today = todayKarachi();
 let n = 0;
 const key = () => `imp-key-${++n}-${Date.now()}`;
 const hash = (c: string) => c.repeat(64).slice(0, 64);
-const blank = { ref: "", supplier: "", article: "", meters: "", amount: "", rollRef: "", notes: "" };
+const blank = { ref: "", supplier: "", article: "", meters: "", amount: "", notes: "" };
 
 async function world() {
   const env = await setup();
@@ -43,7 +43,7 @@ describe("SRS scenario 4: Excel import is validated, previewed, then all-or-noth
     const { t, a, p } = await world();
     const rows = [
       p(2, { ref: "INV-1", article: "HF-001", meters: "50", amount: "20000" }),
-      p(3, { ref: "inv-1", article: "hf-002", meters: "10.5", amount: "8,400.50", rollRef: "R9" }),
+      p(3, { ref: "inv-1", article: "hf-002", meters: "10.5", amount: "8,400.50" }),
       p(4, { ref: "INV-2", article: "HF-001", meters: "20", amount: "8000" }),
     ];
     const args = { ...a, kind: "purchases" as const, fileHash: hash("b"), rows };

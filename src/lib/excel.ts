@@ -2,7 +2,7 @@
 import * as XLSX from "xlsx";
 
 export type ImportKind = "purchases" | "opening" | "sales";
-export type ImportRow = { row: number; date: string; ref: string; supplier: string; article: string; meters: string; amount: string; rollRef: string; notes: string };
+export type ImportRow = { row: number; date: string; ref: string; supplier: string; article: string; meters: string; amount: string; notes: string };
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_ROWS = 1500;
@@ -16,7 +16,6 @@ export const COLUMNS: Record<ImportKind, Col[]> = {
     { header: "Article Code", field: "article", required: true, example: "HF-001", aliases: ["article"] },
     { header: "Meters", field: "meters", required: true, example: 50 },
     { header: "Amount (PKR)", field: "amount", required: true, example: 20000, aliases: ["amount", "cost"] },
-    { header: "Supplier Roll Ref", field: "rollRef", example: "R-77", aliases: ["rollref", "roll"] },
     { header: "Notes", field: "notes", example: "" },
   ],
   opening: [] as Col[], // = purchases, filled below
@@ -81,7 +80,7 @@ export async function readImportFile(file: File, kind: ImportKind) {
   const rows: ImportRow[] = [];
   grid.slice(1).forEach((cells, i) => {
     if (!cells.some((c) => String(c ?? "").trim() !== "")) return;
-    const r: ImportRow = { row: i + 2, date: "", ref: "", supplier: "", article: "", meters: "", amount: "", rollRef: "", notes: "" };
+    const r: ImportRow = { row: i + 2, date: "", ref: "", supplier: "", article: "", meters: "", amount: "", notes: "" };
     for (const [field, at] of index) r[field] = cellText(cells[at], field).slice(0, 200);
     rows.push(r);
   });

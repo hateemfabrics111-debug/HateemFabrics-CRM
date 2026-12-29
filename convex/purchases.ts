@@ -20,7 +20,7 @@ export const create = mutation({
     supplierInvoiceRef: v.optional(v.string()),
     notes: v.optional(v.string()),
     opening: v.optional(v.boolean()),
-    lines: v.array(v.object({ articleId: v.id("articles"), mm: v.number(), amountPaisa: v.number(), supplierRollRef: v.optional(v.string()) })),
+    lines: v.array(v.object({ articleId: v.id("articles"), mm: v.number(), amountPaisa: v.number() })),
   },
   handler: async (ctx, args) => {
     const scope = await requireScope(ctx, args.token, args.outletId, "write");
@@ -105,7 +105,7 @@ export const reverse = mutation({
 
 type PostPurchaseInput = {
   idempotencyKey: string; businessDate: string; supplierId: Id<"suppliers">; supplierInvoiceRef?: string; notes?: string; opening?: boolean;
-  lines: { articleId: Id<"articles">; mm: number; amountPaisa: number; supplierRollRef?: string }[];
+  lines: { articleId: Id<"articles">; mm: number; amountPaisa: number }[];
   importBatchId?: Id<"importBatches">;
 };
 export async function postPurchase(ctx: MutationCtx, scope: Scope, args: PostPurchaseInput) {
@@ -163,7 +163,7 @@ export async function postPurchase(ctx: MutationCtx, scope: Scope, args: PostPur
     });
     const lineId = await ctx.db.insert("purchaseLines", {
       purchaseId, outletId: outlet._id, articleId: l.articleId, supplierId: supplier._id,
-      mm: l.mm, amountPaisa: l.amountPaisa, lotId, supplierRollRef: clean(l.supplierRollRef, 60),
+      mm: l.mm, amountPaisa: l.amountPaisa, lotId,
     });
     await ctx.db.patch(lotId, { purchaseLineId: lineId });
     const lot = (await ctx.db.get(lotId))!;

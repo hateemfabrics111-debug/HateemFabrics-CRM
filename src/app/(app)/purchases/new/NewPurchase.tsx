@@ -13,8 +13,8 @@ import type { Id } from "../../../../../convex/_generated/dataModel";
 import { ArticleDialog } from "../../articles/ArticlesView";
 import { SupplierDialog } from "../../suppliers/SuppliersView";
 
-type Line = { articleId: string; meters: string; amount: string; rollRef: string };
-const emptyLine = (): Line => ({ articleId: "", meters: "", amount: "", rollRef: "" });
+type Line = { articleId: string; meters: string; amount: string };
+const emptyLine = (): Line => ({ articleId: "", meters: "", amount: "" });
 
 export function NewPurchase() {
   const { args, isAdmin, outlet } = useScope();
@@ -60,7 +60,7 @@ export function NewPurchase() {
         supplierInvoiceRef: invoice,
         notes,
         opening: opening || undefined,
-        lines: lines.map((l, i) => ({ articleId: l.articleId as Id<"articles">, mm: parsed[i].mm!, amountPaisa: parsed[i].paisa!, supplierRollRef: l.rollRef })),
+        lines: lines.map((l, i) => ({ articleId: l.articleId as Id<"articles">, mm: parsed[i].mm!, amountPaisa: parsed[i].paisa! })),
       });
       setSaved(res.code);
       renewKey();
@@ -99,7 +99,7 @@ export function NewPurchase() {
 
           <table className={linesClass} style={{ marginTop: 20 }}>
             <thead>
-              <tr><th style={{ width: "38%" }}>Article *</th><th>Meters *</th><th>Amount (PKR) *</th><th>Per m</th><th>Supplier roll ref</th><th /></tr>
+              <tr><th style={{ width: "38%" }}>Article *</th><th>Meters *</th><th>Amount (PKR) *</th><th>Per m</th><th /></tr>
             </thead>
             <tbody>
               {lines.map((l, i) => {
@@ -118,7 +118,6 @@ export function NewPurchase() {
                     <td><input className={inputClass(!!l.meters && !p.mm)} inputMode="decimal" placeholder="50.000" value={l.meters} onChange={(e) => update(i, { meters: e.target.value })} /></td>
                     <td><input className={inputClass(!!l.amount && p.paisa === null)} inputMode="decimal" placeholder="20000" value={l.amount} onChange={(e) => update(i, { amount: e.target.value })} /></td>
                     <td className="num" style={{ paddingTop: 10, whiteSpace: "nowrap" }}>{p.mm && p.paisa !== null ? formatPkr(Math.round((p.paisa * 1000) / p.mm)) : "—"}</td>
-                    <td><input className={inputClass()} value={l.rollRef} onChange={(e) => update(i, { rollRef: e.target.value })} /></td>
                     <td>{lines.length > 1 && <Button variant="ghost" size="sm" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label="Remove line">✕</Button>}</td>
                   </tr>
                 );
