@@ -17,7 +17,8 @@ Short guide for shop staff and the owner. Keep it next to the shop computer.
 | Turn a roll end into cut pieces | **Stock** → row → **Cut piece** | Enter each piece's length. Pieces are sold from New sale. |
 | Send fabric to the other outlet | **Transfers → New transfer** | Choose outlet, roll and meters → **Dispatch now**. The meters leave your stock now. |
 | Receive fabric from the other outlet | **Transfers** → the transfer → **Receive** | Enter what really arrived. If something is missing or damaged, tick the box and write what happened. |
-| Take a stitching order | **Stitching Orders → New order** | Fabric from our sale or the customer's own. Customer name, phone, charge, promised date. |
+| Register a garment type | **Garments → Add garment** | Kurta, Shalwar kameez… Needed before it can be picked on an order. |
+| Take a stitching order | **Stitching Orders → New order** | Customer name and phone, pick the garments (with quantity), charge, promised date, tailor (optional). |
 | Give work to a tailor / mark ready / deliver | **Stitching Orders** → the order | Use the buttons on the order. Print the customer slip and the tailor slip. |
 | Record a payment | Stitching order → **Payment** | Customer advance or balance; payout to tailor. |
 | Cancel a stitching order | Stitching order → **Cancel order** | Enter what was agreed: refund to customer (0 = we keep the advance) and payment to tailor (0 = nothing). |

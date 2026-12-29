@@ -132,7 +132,7 @@ Indexes: `by_outlet_status`, `by_outlet_promisedDate`, `by_tailor_status`, `by_s
 - Remaining (people, not code): push + prod deploy, prod `AUTH_PINS`, real outlet names, opening stock count, backups enabled, UAT sign-off, training session.
 
 ## §10 Client decisions (2026-12-15)
-- **Measurements:** no template; one free-text *Notes for tailor* box per garment (stored in `instructions`; old measurement pairs still display).
+- **Stitching order form (2026-12-29, replaces the measurement/notes decision):** pick garments from a shared **Garments** list (`garments` table, `/garments`; anyone adds, admin renames/deactivates) with a quantity each. No fabric section (no sale link, no customer's-own fabric), no design, no notes, no tailor return target. Old orders keep and still show those fields; `stitchingAllocations` remain only for them (sale reversal still checks them).
 - **Cancelled stitching orders:** settled by mutual agreement in the Cancel dialog: refund any part (or none) of the customer's payments, pay the tailor any part (or none) of the fee still owed. Payments are recorded, then charge = kept amount and fee = paid amount, so nothing stays open.
 - **Excel import:** 1,500 rows per file is enough; sales import FIFO from regular rolls only is accepted.
 - **Transfer shortfalls:** operators of the sending or receiving outlet can return or write off missing meters (reason required, logged); admin too.

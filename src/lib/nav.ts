@@ -10,6 +10,7 @@ export const NAV: NavItem[] = [
   { href: "/transfers", label: "Transfers", phase: 3, description: "Dispatch and receive stock between outlets." },
   { href: "/cut-pieces", label: "Cut Pieces", phase: 2, description: "Short remainders converted from rolls." },
   { href: "/tailors", label: "Tailors", phase: 2, description: "Shared tailor directory, workload and payables." },
+  { href: "/garments", label: "Garments", phase: 2, description: "Garment types picked on stitching orders." },
   { href: "/stitching", label: "Stitching Orders", phase: 2, description: "Customer stitching orders, tailor assignment, delivery and payments." },
   { href: "/reports", label: "Reports", phase: 4, description: "Sales, purchase and stock reports with PDF export." },
   { href: "/imports", label: "Excel Import", phase: 4, description: "Excel bulk sales and purchase uploads." },

@@ -10,6 +10,7 @@
 
 import type * as articles from "../articles.js";
 import type * as auth from "../auth.js";
+import type * as garments from "../garments.js";
 import type * as health from "../health.js";
 import type * as imports from "../imports.js";
 import type * as lib_audit from "../lib/audit.js";
@@ -40,6 +41,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   articles: typeof articles;
   auth: typeof auth;
+  garments: typeof garments;
   health: typeof health;
   imports: typeof imports;
   "lib/audit": typeof lib_audit;

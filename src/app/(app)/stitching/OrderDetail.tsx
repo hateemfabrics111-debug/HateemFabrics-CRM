@@ -77,8 +77,9 @@ export function OrderDetail({ id, onClose }: { id: Id<"stitchingOrders">; onClos
           <div>
             <h3 style={{ fontSize: 14, marginBottom: 6 }}>Customer</h3>
             <div>{o.customerName} · {o.customerPhone}</div>
-            <div className={mutedClass}>Booked {o.bookingDate} · Promised {o.promisedDate}{o.deliveredDate && ` · Delivered ${o.deliveredDate}`}{o.tailorReturnTarget && ` · Tailor target ${o.tailorReturnTarget}`}</div>
+            <div className={mutedClass}>Booked {o.bookingDate} · Promised {o.promisedDate}{o.deliveredDate && ` · Delivered ${o.deliveredDate}`}</div>
           </div>
+          {o.sourceType && (/* only orders booked before fabric was dropped from the form */
           <div>
             <h3 style={{ fontSize: 14, marginBottom: 6 }}>Fabric</h3>
             {o.sourceType === "own_fabric" ? (
@@ -91,14 +92,15 @@ export function OrderDetail({ id, onClose }: { id: Id<"stitchingOrders">; onClos
               ))
             )}
           </div>
+          )}
         </FormGrid>
 
         <div style={{ marginTop: 20 }}>
           <Section title="Garments">
             <DataTable rows={o.items} rowKey={(i) => i._id} columns={[
-              { key: "g", header: "Garment", render: (i) => `${i.garmentType} × ${i.qty}` },
-              { key: "d", header: "Design", render: (i) => i.design || "—" },
-              { key: "n", header: "Notes", render: (i) => <span style={{ whiteSpace: "pre-line" }}>{itemNotes(i) || "—"}</span> },
+              { key: "g", header: "Garment", render: (i) => i.garmentType },
+              { key: "q", header: "Qty", align: "right", render: (i) => i.qty },
+              ...(o.items.some((i) => itemNotes(i)) ? [{ key: "n", header: "Notes", render: (i: Order["items"][number]) => <span style={{ whiteSpace: "pre-line" }}>{itemNotes(i) || "—"}</span> }] : []),
             ]} />
           </Section>
           <Section title="Tailors">
@@ -167,7 +169,7 @@ function ActionDialog({ order: o, action, onClose }: { order: Order; action: Act
     direction: o.totals.customerBalance > 0 ? "customer_receipt" : "tailor_payout",
     amount: "", method: "cash", reference: "", refund: "0", tailorPay: "0",
     charge: String(o.totals.customerCharge / 100), tailorFee: current ? String(current.feePaisa / 100) : "",
-    promised: o.promisedDate, target: o.tailorReturnTarget ?? "",
+    promised: o.promisedDate,
   });
   const [check, setCheck] = useState(false);
   const [error, setError] = useState("");
@@ -195,7 +197,7 @@ function ActionDialog({ order: o, action, onClose }: { order: Order; action: Act
         case "cancel": await m.cancel({ ...base, reason: f.reason, fabricReturned: check, customerRefundPaisa: money("refund") ?? 0, tailorPayPaisa: money("tailorPay") ?? 0, method: f.method as "cash", date: f.date }); break;
         case "payment": await m.payment({ ...base, idempotencyKey: key, direction: f.direction as "customer_receipt", amountPaisa: money("amount")!, businessDate: f.date, method: f.method as "cash", reference: f.reference }); break;
         case "charges": await m.charges({ ...base, customerChargePaisa: money("charge")!, tailorFeePaisa: current ? money("tailorFee")! : undefined, reason: f.reason }); break;
-        case "dates": await m.dates({ ...base, promisedDate: f.promised, tailorReturnTarget: f.target || undefined, reason: f.reason }); break;
+        case "dates": await m.dates({ ...base, promisedDate: f.promised, reason: f.reason }); break;
       }
       onClose();
     } catch (e) {
@@ -282,7 +284,6 @@ function ActionDialog({ order: o, action, onClose }: { order: Order; action: Act
     dates: (
       <>
         <Field label="Promised delivery *"><input type="date" className={inputClass()} value={f.promised} min={o.bookingDate} onChange={set("promised")} /></Field>
-        <Field label="Tailor return target"><input type="date" className={inputClass()} value={f.target} onChange={set("target")} /></Field>
         {reasonField}
       </>
     ),
@@ -315,16 +316,16 @@ function SlipHead({ o, title }: { o: Order; title: string }) {
 }
 
 function Garments({ o, withInstructions }: { o: Order; withInstructions?: boolean }) {
+  const notes = withInstructions && o.items.some((i) => itemNotes(i)); // older orders only
   return (
     <table style={{ width: "100%", borderCollapse: "collapse", margin: "10px 0" }}>
-      <thead><tr>{["Garment", "Qty", "Design", ...(withInstructions ? ["Notes"] : [])].map((h) => <th key={h} style={{ textAlign: "left", borderBottom: "1px solid #000", padding: 4 }}>{h}</th>)}</tr></thead>
+      <thead><tr>{["Garment", "Qty", ...(notes ? ["Notes"] : [])].map((h) => <th key={h} style={{ textAlign: "left", borderBottom: "1px solid #000", padding: 4 }}>{h}</th>)}</tr></thead>
       <tbody>
         {o.items.map((i) => (
           <tr key={i._id}>
             <td style={{ padding: 4, verticalAlign: "top" }}>{i.garmentType}</td>
             <td style={{ padding: 4, verticalAlign: "top" }}>{i.qty}</td>
-            <td style={{ padding: 4, verticalAlign: "top" }}>{i.design}</td>
-            {withInstructions && <td style={{ padding: 4, verticalAlign: "top", whiteSpace: "pre-line" }}>{itemNotes(i)}</td>}
+            {notes && <td style={{ padding: 4, verticalAlign: "top", whiteSpace: "pre-line" }}>{itemNotes(i)}</td>}
           </tr>
         ))}
       </tbody>
@@ -353,15 +354,15 @@ function TailorSlip({ o }: { o: Order }) {
     <div>
       <SlipHead o={o} title="Tailor work slip" />
       <p><b>Tailor:</b> {a?.tailor?.code} · {a?.tailor?.name} · {a?.tailor?.phone}</p>
-      <p><b>Assigned:</b> {a?.assignedDate} · <b>Return by:</b> {o.tailorReturnTarget ?? o.promisedDate}</p>
-      <p><b>Fabric:</b> {o.sourceType === "own_fabric" ? `${o.ownFabric?.description ?? ""}${o.ownFabric?.mm ? `, ${formatMeters(o.ownFabric.mm)} m` : ""}` : o.allocations.map((x) => `${x.articleCode} ${x.articleName} ${formatMeters(x.mm)} m`).join("; ")}</p>
+      <p><b>Assigned:</b> {a?.assignedDate} · <b>Return by:</b> {o.promisedDate}</p>
+      {o.sourceType && <p><b>Fabric:</b> {o.sourceType === "own_fabric" ? `${o.ownFabric?.description ?? ""}${o.ownFabric?.mm ? `, ${formatMeters(o.ownFabric.mm)} m` : ""}` : o.allocations.map((x) => `${x.articleCode} ${x.articleName} ${formatMeters(x.mm)} m`).join("; ")}</p>}
       <Garments o={o} withInstructions />
       <p><b>Agreed fee:</b> {formatPkr(a?.feePaisa ?? 0)}</p>
     </div>
   );
 }
 
-/** Notes are free text; orders from before notes-only still show their old measurement pairs. */
-function itemNotes(i: { instructions?: string; measurements: { name: string; value: string }[] }) {
-  return [i.instructions, i.measurements.map((m) => `${m.name}: ${m.value}`).join(", ")].filter(Boolean).join("\n");
+/** Design/notes/measurements are no longer entered; older orders still show what they had. */
+function itemNotes(i: { design?: string; instructions?: string; measurements?: { name: string; value: string }[] }) {
+  return [i.design, i.instructions, (i.measurements ?? []).map((m) => `${m.name}: ${m.value}`).join(", ")].filter(Boolean).join("\n");
 }

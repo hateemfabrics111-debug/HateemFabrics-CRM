@@ -3,7 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { audit } from "./lib/audit";
 import { nextCode } from "./lib/counters";
-import { assertBusinessDate, assertMm, assertPaisa, requireIdempotencyKey, todayKarachi } from "./lib/ledger";
+import { assertBusinessDate, assertPaisa, requireIdempotencyKey, todayKarachi } from "./lib/ledger";
 import { makeLookup } from "./lib/lookup";
 import { requireScope, scopeArgs, type Scope } from "./lib/scope";
 import { clean, phoneDigits, required } from "./lib/text";
@@ -67,21 +67,7 @@ async function activeTailor(ctx: QueryCtx, id: Id<"tailors">) {
   return t;
 }
 
-/** Meters of a sale line already given to stitching (not released). */
-async function allocatedMm(ctx: QueryCtx, saleLineId: Id<"saleLines">) {
-  const rows = await ctx.db.query("stitchingAllocations").withIndex("by_saleLine", (q) => q.eq("saleLineId", saleLineId)).collect();
-  return rows.filter((r) => !r.released).reduce((s, r) => s + r.mm, 0);
-}
-
 // ---------- create ----------
-
-const item = v.object({
-  garmentType: v.string(),
-  qty: v.number(),
-  measurements: v.array(v.object({ name: v.string(), value: v.string() })),
-  design: v.optional(v.string()),
-  instructions: v.optional(v.string()),
-});
 
 export const create = mutation({
   args: {
@@ -90,14 +76,9 @@ export const create = mutation({
     bookingDate: v.string(),
     customerName: v.string(),
     customerPhone: v.string(),
-    sourceType: v.union(v.literal("our_sale"), v.literal("own_fabric")),
-    allocations: v.optional(v.array(v.object({ saleLineId: v.id("saleLines"), mm: v.number() }))),
-    ownFabric: v.optional(v.object({ description: v.string(), mm: v.optional(v.number()), pieces: v.optional(v.number()), condition: v.optional(v.string()) })),
-    items: v.array(item),
+    items: v.array(v.object({ garmentId: v.id("garments"), qty: v.number() })),
     customerChargePaisa: v.number(),
     promisedDate: v.string(),
-    tailorReturnTarget: v.optional(v.string()),
-    notes: v.optional(v.string()),
     tailor: v.optional(v.object({ tailorId: v.id("tailors"), feePaisa: v.number() })),
   },
   handler: async (ctx, args) => {
@@ -110,58 +91,27 @@ export const create = mutation({
     assertBusinessDate(args.bookingDate, "Booking date");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(args.promisedDate)) throw new ConvexError("Promised delivery date is required.");
     if (args.promisedDate < args.bookingDate) throw new ConvexError("Promised date can't be before the booking date.");
-    if (args.tailorReturnTarget && !/^\d{4}-\d{2}-\d{2}$/.test(args.tailorReturnTarget)) throw new ConvexError("Tailor return target is not a valid date.");
     assertPaisa(args.customerChargePaisa, "Customer stitching charge");
     const customerName = required(args.customerName, "Customer name", 120);
     const customerPhone = required(args.customerPhone, "Customer phone", 40);
-    if (args.items.length === 0 || args.items.length > 20) throw new ConvexError("Add between 1 and 20 garments.");
-    for (const [i, it] of args.items.entries()) {
-      required(it.garmentType, `Garment ${i + 1} type`, 60);
-      if (!Number.isInteger(it.qty) || it.qty < 1 || it.qty > 100) throw new ConvexError(`Garment ${i + 1} quantity must be 1–100.`);
-    }
-
-    // Fabric source
-    let ownFabric: Order["ownFabric"];
-    const allocations: { line: Doc<"saleLines">; mm: number }[] = [];
-    if (args.sourceType === "own_fabric") {
-      if (!args.ownFabric) throw new ConvexError("Describe the customer's fabric.");
-      if (args.ownFabric.mm !== undefined) assertMm(args.ownFabric.mm, "Fabric meters");
-      if (args.ownFabric.pieces !== undefined && (!Number.isInteger(args.ownFabric.pieces) || args.ownFabric.pieces < 1)) throw new ConvexError("Fabric pieces must be a whole number.");
-      ownFabric = { ...args.ownFabric, description: required(args.ownFabric.description, "Fabric description", 300), condition: clean(args.ownFabric.condition, 200) };
-    } else {
-      if (!args.allocations?.length) throw new ConvexError("Pick the sale line(s) the fabric came from.");
-      const wanted = new Map<string, number>();
-      for (const a of args.allocations) {
-        assertMm(a.mm, "Allocated meters");
-        const line = await ctx.db.get(a.saleLineId);
-        if (!line || line.outletId !== outlet._id) throw new ConvexError("Sale line not found in this outlet.");
-        const sale = (await ctx.db.get(line.saleId))!;
-        if (sale.status !== "posted") throw new ConvexError(`Sale ${sale.code} is reversed.`);
-        const total = (wanted.get(line._id) ?? 0) + a.mm;
-        wanted.set(line._id, total);
-        const free = line.mm - (await allocatedMm(ctx, line._id));
-        if (total > free) throw new ConvexError(`Only ${(free / 1000).toFixed(3)} m of that ${sale.code} line is left to allocate.`);
-        allocations.push({ line, mm: a.mm });
-      }
+    if (args.items.length === 0 || args.items.length > 20) throw new ConvexError("Pick between 1 and 20 garments.");
+    const items: { garmentId: Id<"garments">; garmentType: string; qty: number }[] = [];
+    for (const it of args.items) {
+      const g = await ctx.db.get(it.garmentId);
+      if (!g) throw new ConvexError("Garment not found.");
+      if (g.status !== "active") throw new ConvexError(`${g.name} is inactive.`);
+      if (!Number.isInteger(it.qty) || it.qty < 1 || it.qty > 100) throw new ConvexError(`${g.name} quantity must be 1–100.`);
+      if (items.some((x) => x.garmentId === g._id)) throw new ConvexError(`${g.name} is picked twice.`);
+      items.push({ garmentId: g._id, garmentType: g.name, qty: it.qty });
     }
 
     const code = await nextCode(ctx, "stitching", "STC-", 6);
     const orderId = await ctx.db.insert("stitchingOrders", {
       outletId: outlet._id, code, bookingDate: args.bookingDate, customerName, customerPhone, customerPhoneDigits: phoneDigits(customerPhone),
-      sourceType: args.sourceType, ownFabric, promisedDate: args.promisedDate, tailorReturnTarget: args.tailorReturnTarget,
-      status: "booked", customerChargePaisa: args.customerChargePaisa, notes: clean(args.notes, 500),
+      promisedDate: args.promisedDate, status: "booked", customerChargePaisa: args.customerChargePaisa,
       createdBy: scope.user._id, idempotencyKey: args.idempotencyKey,
     });
-    for (const it of args.items) {
-      await ctx.db.insert("stitchingItems", {
-        orderId, garmentType: it.garmentType.trim(), qty: it.qty,
-        measurements: it.measurements.map((m) => ({ name: m.name.trim().slice(0, 40), value: m.value.trim().slice(0, 40) })).filter((m) => m.name && m.value).slice(0, 40),
-        design: clean(it.design, 200), instructions: clean(it.instructions, 500),
-      });
-    }
-    for (const a of allocations) {
-      await ctx.db.insert("stitchingAllocations", { orderId, outletId: outlet._id, saleId: a.line.saleId, saleLineId: a.line._id, mm: a.mm, released: false });
-    }
+    for (const it of items) await ctx.db.insert("stitchingItems", { orderId, ...it });
     let order = (await ctx.db.get(orderId))!;
     await event(ctx, { ...order, status: "booked" }, scope.user._id, "booked", "booked");
 
@@ -169,7 +119,7 @@ export const create = mutation({
       await assignTailor(ctx, scope, order, args.tailor.tailorId, args.tailor.feePaisa, args.bookingDate);
       order = (await ctx.db.get(orderId))!;
     }
-    await audit(ctx, scope, { action: "stitching.create", entity: "stitchingOrders", entityId: orderId, after: { code, customerName, charge: args.customerChargePaisa } });
+    await audit(ctx, scope, { action: "stitching.create", entity: "stitchingOrders", entityId: orderId, after: { code, customerName, charge: args.customerChargePaisa, items } });
     return { id: orderId, code };
   },
 });
@@ -370,13 +320,13 @@ export const updateCharges = mutation({
 });
 
 export const updateDates = mutation({
-  args: { ...scopeArgs, id: v.id("stitchingOrders"), promisedDate: v.string(), tailorReturnTarget: v.optional(v.string()), reason: v.string() },
+  args: { ...scopeArgs, id: v.id("stitchingOrders"), promisedDate: v.string(), reason: v.string() },
   handler: async (ctx, args) => {
     const { scope, order } = await writeScope(ctx, args);
     expect(order, OPEN, "change dates");
     const reason = required(args.reason, "Reason", 300);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(args.promisedDate) || args.promisedDate < order.bookingDate) throw new ConvexError("Promised date must be on or after the booking date.");
-    await ctx.db.patch(order._id, { promisedDate: args.promisedDate, tailorReturnTarget: args.tailorReturnTarget || undefined });
+    await ctx.db.patch(order._id, { promisedDate: args.promisedDate });
     await event(ctx, order, scope.user._id, "dates", undefined, `${order.promisedDate} → ${args.promisedDate}: ${reason}`);
   },
 });
@@ -434,7 +384,6 @@ export const list = query({
     ...scopeArgs,
     status: v.optional(v.union(stitchStatus, v.literal("open"), v.literal("overdue"), v.literal("due_today"))),
     tailorId: v.optional(v.id("tailors")),
-    sourceType: v.optional(v.union(v.literal("our_sale"), v.literal("own_fabric"))),
     search: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -454,14 +403,13 @@ export const list = query({
       if (args.status === "overdue" && !overdue) continue;
       if (args.status === "due_today" && !dueToday) continue;
       if (args.status && !["open", "overdue", "due_today"].includes(args.status) && o.status !== args.status) continue;
-      if (args.sourceType && o.sourceType !== args.sourceType) continue;
       if (term && ![o.code, o.customerName, o.customerPhone].some((x) => x.toLowerCase().includes(term))) continue;
       const assignment = o.currentAssignmentId ? await get(o.currentAssignmentId) : null;
       if (args.tailorId && assignment?.tailorId !== args.tailorId) continue;
       const b = await balances(ctx, o);
       out.push({
         _id: o._id, code: o.code, bookingDate: o.bookingDate, promisedDate: o.promisedDate, deliveredDate: o.deliveredDate,
-        status: o.status, sourceType: o.sourceType, customerName: o.customerName, customerPhone: o.customerPhone,
+        status: o.status, customerName: o.customerName, customerPhone: o.customerPhone,
         outletCode: (await get(o.outletId))?.code ?? "?",
         tailorName: assignment ? (await get(assignment.tailorId))?.name ?? "?" : null,
         overdue, dueToday,
@@ -501,28 +449,6 @@ export const get = query({
         customerCharge: b.customerCharge, customerReceived: b.customerReceived, customerBalance: b.customerBalance,
         tailorFee: b.tailorFee, tailorPaid: b.tailorPaid, tailorPayable: b.tailorPayable, expectedMargin: b.expectedMargin,
       },
-    };
-  },
-});
-
-/** Sale lines in this outlet (by sale code) with meters still free for stitching. */
-export const saleLinesForStitching = query({
-  args: { ...scopeArgs, saleCode: v.string() },
-  handler: async (ctx, args) => {
-    const scope = await requireScope(ctx, args.token, args.outletId, "read");
-    if (!scope.outlet) return null;
-    const code = args.saleCode.trim().toUpperCase();
-    const sales = await ctx.db.query("sales").withIndex("by_outlet_date", (q) => q.eq("outletId", scope.outlet!._id)).order("desc").take(500);
-    const sale = sales.find((s) => s.code === code || s.externalRef?.toUpperCase() === code);
-    if (!sale) return null;
-    const get = makeLookup(ctx);
-    const lines = await ctx.db.query("saleLines").withIndex("by_sale", (q) => q.eq("saleId", sale._id)).collect();
-    return {
-      sale: { _id: sale._id, code: sale.code, businessDate: sale.businessDate, status: sale.status },
-      lines: await Promise.all(lines.map(async (l) => ({
-        _id: l._id, mm: l.mm, freeMm: l.mm - (await allocatedMm(ctx, l._id)),
-        articleCode: (await get(l.articleId))?.code ?? "?", articleName: (await get(l.articleId))?.name ?? "?",
-      }))),
     };
   },
 });

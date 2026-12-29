@@ -1,13 +1,14 @@
 // @vitest-environment edge-runtime
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { todayKarachi } from "./lib/ledger";
 import { setup } from "../tests/convexSetup";
 
 const today = todayKarachi();
 let n = 0;
 const key = () => `stc-key-${++n}-${Date.now()}`;
-const shirt = [{ garmentType: "Shalwar kameez", qty: 1, measurements: [{ name: "Chest", value: "40" }] }];
+let shirt: { garmentId: Id<"garments">; qty: number }[] = []; // set by world()
 
 async function world() {
   const env = await setup();
@@ -20,8 +21,9 @@ async function world() {
   await t.mutation(api.purchases.create, { ...a, idempotencyKey: key(), businessDate: today, supplierId: sup.id, lines: [{ articleId: art.id, mm: 50_000, amountPaisa: 2_000_000 }] });
   const lot = (await t.query(api.stock.lots, a))[0];
   const sale = await t.mutation(api.sales.create, { ...a, idempotencyKey: key(), businessDate: today, lines: [{ sourceKind: "lot", lotId: lot._id, mm: 4_000, amountPaisa: 400_000 }] });
-  const saleLineId = (await t.query(api.sales.get, { ...a, id: sale.id })).lines[0]._id;
-  return { ...env, a, b, tailor, lot, sale, saleLineId };
+  const garment = await t.mutation(api.garments.create, { ...a, name: "Shalwar kameez" });
+  shirt = [{ garmentId: garment.id, qty: 1 }];
+  return { ...env, a, b, tailor, lot, sale, garment };
 }
 
 describe("tailors", () => {
@@ -35,11 +37,10 @@ describe("tailors", () => {
 
 describe("SRS Module 12 worked example", () => {
   it("fabric 4,000 + stitching 2,000, tailor 1,200: margin 800, balances 1,500 / 800", async () => {
-    const { t, a, tailor, saleLineId, lot } = await world();
+    const { t, a, tailor, lot } = await world();
     const order = await t.mutation(api.stitching.create, {
       ...a, idempotencyKey: key(), bookingDate: today, customerName: "Sana", customerPhone: "0300-1112223",
-      sourceType: "our_sale", allocations: [{ saleLineId, mm: 4_000 }], items: shirt,
-      customerChargePaisa: 200_000, promisedDate: today, tailor: { tailorId: tailor.id, feePaisa: 120_000 },
+      items: shirt, customerChargePaisa: 200_000, promisedDate: today, tailor: { tailorId: tailor.id, feePaisa: 120_000 },
     });
     const pay = (direction: "customer_receipt" | "tailor_payout", amountPaisa: number) =>
       t.mutation(api.stitching.addPayment, { ...a, id: order.id, idempotencyKey: key(), direction, amountPaisa, businessDate: today, method: "cash" });
@@ -56,32 +57,27 @@ describe("SRS Module 12 worked example", () => {
   });
 });
 
-describe("fabric allocation", () => {
-  it("can't allocate more meters than were sold, across orders", async () => {
-    const { t, a, saleLineId } = await world();
-    const base = { ...a, bookingDate: today, customerName: "C", customerPhone: "0300-0000001", sourceType: "our_sale" as const, items: shirt, customerChargePaisa: 0, promisedDate: today };
-    await t.mutation(api.stitching.create, { ...base, idempotencyKey: key(), allocations: [{ saleLineId, mm: 3_000 }] });
-    await expect(t.mutation(api.stitching.create, { ...base, idempotencyKey: key(), allocations: [{ saleLineId, mm: 1_500 }] })).rejects.toThrow(/Only 1.000 m/);
+describe("garments", () => {
+  it("are a shared list: unique names, anyone adds, admin edits", async () => {
+    const { t, a, b, tokens, A, garment } = await world();
+    expect((await t.query(api.garments.list, b)).map((g) => g.name)).toEqual(["Shalwar kameez"]);
+    await expect(t.mutation(api.garments.create, { ...b, name: "  shalwar   KAMEEZ " })).rejects.toThrow(/already in the garment list/);
+    await expect(t.mutation(api.garments.update, { ...a, id: garment.id, name: "Suit", status: "inactive" })).rejects.toThrow(/FORBIDDEN/);
+    await t.mutation(api.garments.update, { token: tokens.admin, outletId: A, id: garment.id, name: "Suit", status: "inactive" });
+    expect(await t.query(api.garments.list, b)).toEqual([]);
   });
 
-  it("blocks reversing a sale whose fabric is on an order, until the order is cancelled", async () => {
-    const { t, a, tokens, A, sale, saleLineId } = await world();
-    const o = await t.mutation(api.stitching.create, {
-      ...a, idempotencyKey: key(), bookingDate: today, customerName: "C", customerPhone: "0300-0000001",
-      sourceType: "our_sale", allocations: [{ saleLineId, mm: 4_000 }], items: shirt, customerChargePaisa: 100_000, promisedDate: today,
-    });
-    const admin = { token: tokens.admin, outletId: A };
-    await expect(t.mutation(api.sales.reverse, { ...admin, id: sale.id, reason: "x" })).rejects.toThrow(/stitching order STC-000001/);
-    await t.mutation(api.stitching.cancel, { ...a, id: o.id, reason: "Customer changed mind", fabricReturned: true });
-    await t.mutation(api.sales.reverse, { ...admin, id: sale.id, reason: "x" });
-  });
-
-  it("own-fabric orders create no stock movement", async () => {
-    const { t, a, lot } = await world();
-    await t.mutation(api.stitching.create, {
-      ...a, idempotencyKey: key(), bookingDate: today, customerName: "C", customerPhone: "0300-0000001",
-      sourceType: "own_fabric", ownFabric: { description: "Blue chiffon", mm: 3_500, condition: "Good" }, items: shirt, customerChargePaisa: 150_000, promisedDate: today,
-    });
+  it("orders store picked garments with quantities; inactive or repeated garments are refused", async () => {
+    const { t, a, tokens, A, garment, lot } = await world();
+    const kurta = await t.mutation(api.garments.create, { ...a, name: "Kurta" });
+    const base = { ...a, bookingDate: today, customerName: "C", customerPhone: "0300-0000001", customerChargePaisa: 0, promisedDate: today };
+    const o = await t.mutation(api.stitching.create, { ...base, idempotencyKey: key(), items: [{ garmentId: garment.id, qty: 2 }, { garmentId: kurta.id, qty: 1 }] });
+    expect((await t.query(api.stitching.get, { ...a, id: o.id })).items.map((i) => [i.garmentType, i.qty])).toEqual([["Shalwar kameez", 2], ["Kurta", 1]]);
+    await expect(t.mutation(api.stitching.create, { ...base, idempotencyKey: key(), items: [] })).rejects.toThrow(/between 1 and 20/);
+    await expect(t.mutation(api.stitching.create, { ...base, idempotencyKey: key(), items: [{ garmentId: kurta.id, qty: 1 }, { garmentId: kurta.id, qty: 2 }] })).rejects.toThrow(/picked twice/);
+    await t.mutation(api.garments.update, { token: tokens.admin, outletId: A, id: kurta.id, name: "Kurta", status: "inactive" });
+    await expect(t.mutation(api.stitching.create, { ...base, idempotencyKey: key(), items: [{ garmentId: kurta.id, qty: 1 }] })).rejects.toThrow(/inactive/);
+    // Stitching never touches stock.
     expect((await t.query(api.stock.movements, { ...a, lotId: lot._id })).length).toBe(2);
   });
 });
@@ -91,7 +87,7 @@ describe("workflow", () => {
     const w = await world();
     const o = await w.t.mutation(api.stitching.create, {
       ...w.a, idempotencyKey: key(), bookingDate: "2019-12-20", customerName: "C", customerPhone: "0300-0000001",
-      sourceType: "own_fabric", ownFabric: { description: "Lawn" }, items: shirt, customerChargePaisa: 200_000, promisedDate: "2020-01-01",
+      items: shirt, customerChargePaisa: 200_000, promisedDate: "2020-01-01",
     });
     return { ...w, o };
   }
@@ -166,7 +162,7 @@ describe("access (SRS §13)", () => {
     const { t, a, b, tokens } = await world();
     const o = await t.mutation(api.stitching.create, {
       ...a, idempotencyKey: key(), bookingDate: today, customerName: "C", customerPhone: "0300-0000001",
-      sourceType: "own_fabric", ownFabric: { description: "Lawn" }, items: shirt, customerChargePaisa: 1, promisedDate: today,
+      items: shirt, customerChargePaisa: 1, promisedDate: today,
     });
     expect(await t.query(api.stitching.list, b)).toEqual([]);
     await expect(t.query(api.stitching.get, { ...b, id: o.id })).rejects.toThrow(/NOT_FOUND/);

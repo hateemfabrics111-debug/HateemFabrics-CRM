@@ -18,14 +18,13 @@ export function StitchingView() {
   const { args, canWrite, isAll } = useScope();
   const params = useSearchParams();
   const [status, setStatus] = useState<Filter>("open");
-  const [sourceType, setSourceType] = useState<"" | "our_sale" | "own_fabric">("");
   const [tailorId, setTailorId] = useState(params.get("tailor") ?? "");
   const [search, setSearch] = useState("");
   const term = useDeferredValue(search);
   const tailors = useQuery(api.tailors.list, { ...args, includeInactive: true });
   const all = useQuery(api.stitching.list, args);
   const rows = useQuery(api.stitching.list, {
-    ...args, status: status || undefined, sourceType: sourceType || undefined,
+    ...args, status: status || undefined,
     tailorId: (tailorId || undefined) as Id<"tailors"> | undefined, search: term || undefined,
   });
   const [open, setOpen] = useState<Id<"stitchingOrders"> | null>(null);
@@ -37,7 +36,7 @@ export function StitchingView() {
     <>
       <PageHeader
         title="Stitching Orders"
-        description="Orders for fabric bought here or brought by the customer. Track the tailor, delivery date, work status and money."
+        description="Book garments for stitching, assign a tailor, and track delivery date, work status and money."
         actions={canWrite && <Link href="/stitching/new"><Button>New order</Button></Link>}
       />
       <Stats items={[
@@ -58,11 +57,6 @@ export function StitchingView() {
           {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           <option value="">Everything</option>
         </select>
-        <select className={inputClass()} style={{ width: 170 }} value={sourceType} onChange={(e) => setSourceType(e.target.value as typeof sourceType)} aria-label="Fabric source">
-          <option value="">Any fabric</option>
-          <option value="our_sale">Bought here</option>
-          <option value="own_fabric">Customer&apos;s own</option>
-        </select>
         <select className={inputClass()} style={{ width: 190 }} value={tailorId} onChange={(e) => setTailorId(e.target.value)} aria-label="Tailor">
           <option value="">Any tailor</option>
           {tailors?.map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}
@@ -77,7 +71,6 @@ export function StitchingView() {
           { key: "code", header: "Order", render: (r) => <span className="num">{r.code}</span> },
           ...(isAll ? [{ key: "outlet", header: "Outlet", render: (r: Row) => r.outletCode }] : []),
           { key: "cust", header: "Customer", render: (r) => <>{r.customerName}<div className={mutedClass}>{r.customerPhone}</div></> },
-          { key: "src", header: "Fabric", render: (r) => (r.sourceType === "our_sale" ? "Bought here" : "Own") },
           { key: "tailor", header: "Tailor", render: (r) => r.tailorName ?? <span className={mutedClass}>Unassigned</span> },
           { key: "due", header: "Promised", render: (r) => <>{r.promisedDate} {r.overdue ? <Badge tone="bad">Overdue</Badge> : r.dueToday ? <Badge tone="warn">Today</Badge> : null}</> },
           { key: "status", header: "Status", render: (r) => <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge> },

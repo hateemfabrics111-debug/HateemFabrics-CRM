@@ -343,6 +343,15 @@ export default defineSchema({
     .index("by_phoneDigits", ["phoneDigits"])
     .searchIndex("search", { searchField: "searchText", filterFields: ["status"] }),
 
+  garments: defineTable({
+    code: v.string(), // GRM-001
+    name: v.string(),
+    normalizedName: v.string(),
+    status,
+    createdBy: v.id("users"),
+    createdByOutletId: v.optional(v.id("outlets")),
+  }).index("by_normalizedName", ["normalizedName"]),
+
   stitchingOrders: defineTable({
     outletId: v.id("outlets"),
     code: v.string(), // STC-000001
@@ -350,7 +359,8 @@ export default defineSchema({
     customerName: v.string(),
     customerPhone: v.string(),
     customerPhoneDigits: v.optional(v.string()),
-    sourceType: v.union(v.literal("our_sale"), v.literal("own_fabric")),
+    // Retired fields (fabric source, return target, notes): only on orders booked before the garment-list form.
+    sourceType: v.optional(v.union(v.literal("our_sale"), v.literal("own_fabric"))),
     ownFabric: v.optional(v.object({
       description: v.string(),
       mm: v.optional(v.number()),
@@ -375,9 +385,10 @@ export default defineSchema({
 
   stitchingItems: defineTable({
     orderId: v.id("stitchingOrders"),
-    garmentType: v.string(),
+    garmentId: v.optional(v.id("garments")), // missing on older orders
+    garmentType: v.string(), // garment name at booking time
     qty: v.number(),
-    measurements: v.array(v.object({ name: v.string(), value: v.string() })),
+    measurements: v.optional(v.array(v.object({ name: v.string(), value: v.string() }))), // retired
     design: v.optional(v.string()),
     instructions: v.optional(v.string()),
   }).index("by_order", ["orderId"]),
