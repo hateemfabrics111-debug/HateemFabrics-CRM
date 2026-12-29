@@ -88,7 +88,11 @@ export function SupplierDialog({ supplier, onClose, onSaved }: { supplier: Suppl
     const fields = { name: form.name, phone: form.phone, contactPerson: form.contactPerson, address: form.address };
     try {
       if (supplier) await update({ ...args, id: supplier._id, ...fields, status: form.status, reason: form.reason });
-      else onSaved?.((await create({ ...args, ...fields, confirmDuplicate: confirmDup })).id);
+      else {
+        // Not onSaved?.(await create(…)): optional call skips its arguments, so create would never run.
+        const { id } = await create({ ...args, ...fields, confirmDuplicate: confirmDup });
+        onSaved?.(id);
+      }
       onClose();
     } catch (err) {
       const msg = errorMessage(err);

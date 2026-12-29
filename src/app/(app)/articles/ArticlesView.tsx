@@ -82,7 +82,11 @@ export function ArticleDialog({ article, onClose, onSaved }: { article: Article 
     const fields = { name: form.name, fabricType: form.fabricType, color: form.color, design: form.design, description: form.description };
     try {
       if (article) await update({ ...args, id: article._id, ...fields, status: form.status, reason: form.reason });
-      else onSaved?.((await create({ ...args, code: form.code, ...fields })).id);
+      else {
+        // Not onSaved?.(await create(…)): optional call skips its arguments, so create would never run.
+        const { id } = await create({ ...args, code: form.code, ...fields });
+        onSaved?.(id);
+      }
       onClose();
     } catch (err) {
       setError(errorMessage(err));

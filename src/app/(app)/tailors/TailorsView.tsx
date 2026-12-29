@@ -83,7 +83,11 @@ export function TailorDialog({ tailor, onClose, onSaved }: { tailor: Tailor | nu
     const fields = { name: form.name, phone: form.phone, address: form.address, specialty: form.specialty, defaultRatePaisa: rate, notes: form.notes };
     try {
       if (tailor) await update({ ...args, id: tailor._id, ...fields, status: form.status, reason: form.reason });
-      else onSaved?.((await create({ ...args, ...fields, confirmDuplicate: confirmDup })).id);
+      else {
+        // Not onSaved?.(await create(…)): optional call skips its arguments, so create would never run.
+        const { id } = await create({ ...args, ...fields, confirmDuplicate: confirmDup });
+        onSaved?.(id);
+      }
       onClose();
     } catch (err) {
       const msg = errorMessage(err);
